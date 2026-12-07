@@ -53,7 +53,7 @@ export const groups: Group[] = [
     comment: [
       'A user connects calendar accounts; events are read from the provider and never stored.',
     ],
-    tables: ['calendar_connection', 'calendar_source'],
+    tables: ['calendar_connection', 'calendar_source', 'calendar_hidden_event'],
   },
 ]
 
@@ -225,6 +225,15 @@ export const tables: Record<string, TableNotes> = {
         'list, calendar, default list. The Timer page shows entries as a list or a week calendar. Validated in the app, no CHECK.',
       calendar_weekend:
         'Boolean 0/1 (CHECK), default 0. The calendar shows Saturday and Sunday even when they have no time.',
+      show_calendar_events:
+        'Boolean 0/1 (CHECK), default 1. The Timer page shows calendar events at all: the first switch of the Events popover.',
+      show_events_without_guests:
+        'Boolean 0/1 (CHECK), default 1. Timed events and focus time that invite no one else show, and auto-track logs them. All-day events, out of office, and working locations show either way.',
+      show_tasks:
+        'Boolean 0/1 (CHECK), default 0. Tasks with a time from the calendar show. Auto-track never logs them.',
+      show_declined_events: 'Boolean 0/1 (CHECK), default 0. Events the user declined show.',
+      show_hidden_events:
+        'Boolean 0/1 (CHECK), default 0. The events the user hid (calendar_hidden_event) show faded in the calendar, to show again. The list leaves them out either way.',
     },
   },
   project: {
@@ -304,6 +313,16 @@ export const tables: Record<string, TableNotes> = {
     },
     indexes: {
       calendar_source_connection_id_provider_calendar_id_unique: 'One row per calendar.',
+    },
+  },
+  calendar_hidden_event: {
+    note: 'An event key the user hid (subtask 097.06), in every organization. Stores no event. Deleted physically when the user shows it again; kept on disconnect, as entries keep their keys.',
+    columns: {
+      event_key:
+        'An occurrence key, such as google:<calendar>:<event>, or a series key, which hides its meetings to come too. References no table.',
+    },
+    indexes: {
+      calendar_hidden_event_user_id_event_key_unique: 'A key is hidden once per user.',
     },
   },
 }

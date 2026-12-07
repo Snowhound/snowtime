@@ -30,11 +30,23 @@ export function allDayKey(eventKey: string, date: string) {
   return `${eventKey}:${date}`
 }
 
+// How the user hid an event: as its series, which hides every meeting of it, as itself, or
+// not at all. `hidden` holds keys of both kinds.
+export function hiddenAs(
+  event: { key: string; seriesKey: string | null },
+  hidden: ReadonlySet<string>,
+): 'series' | 'event' | null {
+  if (event.seriesKey && hidden.has(event.seriesKey)) return 'series'
+  return hidden.has(event.key) ? 'event' : null
+}
+
 const EVENT_RESPONSES = ['organizer', 'accepted', 'tentative', 'none', 'declined'] as const
-const EVENT_KINDS = ['event', 'out_of_office', 'working_location', 'focus_time'] as const
+const EVENT_KINDS = ['event', 'out_of_office', 'working_location', 'focus_time', 'task'] as const
 
 // One occurrence: a recurring series arrives as its occurrences. An all-day event runs from
-// midnight of its first day to midnight after its last, in the user's time zone.
+// midnight of its first day to midnight after its last, in the user's time zone. `guests`:
+// someone besides the user is invited; without, the event is time the user blocked for
+// themselves.
 export const CalendarEvent = v.object({
   key: v.string(),
   seriesKey: v.nullable(v.string()),
@@ -46,6 +58,7 @@ export const CalendarEvent = v.object({
   free: v.boolean(),
   response: v.picklist(EVENT_RESPONSES),
   kind: v.picklist(EVENT_KINDS),
+  guests: v.boolean(),
 })
 export type CalendarEvent = v.InferOutput<typeof CalendarEvent>
 
@@ -132,8 +145,18 @@ export type CalendarLog = v.InferOutput<typeof CalendarLog>
 export const CalendarEvents = v.object({
   events: v.array(CalendarEvent),
   logs: v.array(CalendarLog),
+  // The keys the user hid among the events' own and their series', in any organization. The
+  // answer keeps hidden events, so the client decides what to draw.
+  hidden: v.array(v.string()),
   connections: v.array(
     v.object({ id: v.string(), status: v.picklist(CALENDAR_CONNECTION_STATUSES) }),
   ),
 })
 export type CalendarEvents = v.InferOutput<typeof CalendarEvents>
+
+// An event to hide or show again: an occurrence's key, or a series' for every meeting of it,
+// those to come too.
+export const CalendarEventKeyInput = v.object({ key: CalendarEventKey })
+export type CalendarEventKeyInput = v.InferOutput<typeof CalendarEventKeyInput>
+
+export const HiddenCalendarEvent = v.object({ key: v.string(), hidden: v.boolean() })

@@ -75,6 +75,19 @@
       ]
     }
   ],
+  "recent work (member)": [
+    {
+      "sql": "select \"time_entry\".\"description\", \"time_entry\".\"ticket\", \"time_entry\".\"project_",
+      "scans": 0,
+      "sorts": 2,
+      "plan": [
+        "SEARCH time_entry USING INDEX time_entry_organization_id_user_id_started_at_idx (organization_id=? AND user_id=? AND started_at>? AND started_at<?)",
+        "SEARCH project USING INDEX sqlite_autoindex_project_1 (id=?) LEFT-JOIN",
+        "USE TEMP B-TREE FOR GROUP BY",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
   "report, week (admin)": [
     {
       "sql": "select \"time_zone\", \"week_start\" from \"user_settings\" where \"user_settings\".\"use",

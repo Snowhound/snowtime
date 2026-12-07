@@ -390,6 +390,22 @@ export const userSettings = sqliteTable(
     calendarWeekend: integer('calendar_weekend', { mode: 'boolean' })
       .default(sql`0`)
       .notNull(),
+    // The Events popover's switches (docs/architecture/calendar.md, "Filters").
+    showCalendarEvents: integer('show_calendar_events', { mode: 'boolean' })
+      .default(sql`1`)
+      .notNull(),
+    showEventsWithoutGuests: integer('show_events_without_guests', { mode: 'boolean' })
+      .default(sql`1`)
+      .notNull(),
+    showTasks: integer('show_tasks', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
+    showDeclinedEvents: integer('show_declined_events', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
+    showHiddenEvents: integer('show_hidden_events', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
     copyDurationPattern: text('copy_duration_pattern').default(DEFAULT_COPY_PATTERN).notNull(),
     copyDurationControl: text('copy_duration_control', { enum: COPY_DURATION_CONTROLS })
       .default('text')
@@ -406,6 +422,11 @@ export const userSettings = sqliteTable(
     check('user_settings_wide_timer', sql`wide_timer IN (0, 1)`),
     check('user_settings_compact_buttons', sql`compact_buttons IN (0, 1)`),
     check('user_settings_calendar_weekend', sql`calendar_weekend IN (0, 1)`),
+    check('user_settings_show_calendar_events', sql`show_calendar_events IN (0, 1)`),
+    check('user_settings_show_events_without_guests', sql`show_events_without_guests IN (0, 1)`),
+    check('user_settings_show_tasks', sql`show_tasks IN (0, 1)`),
+    check('user_settings_show_declined_events', sql`show_declined_events IN (0, 1)`),
+    check('user_settings_show_hidden_events', sql`show_hidden_events IN (0, 1)`),
   ],
 )
 
@@ -581,4 +602,19 @@ export const calendarSource = sqliteTable(
       t.providerCalendarId,
     ),
   ],
+)
+
+// A key the user hid: an occurrence's, or a series' for its every meeting. Showing it again
+// deletes the row.
+export const calendarHiddenEvent = sqliteTable(
+  'calendar_hidden_event',
+  {
+    id: text().primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    eventKey: text('event_key').notNull(),
+    ...createdAudit(),
+  },
+  (t) => [uniqueIndex('calendar_hidden_event_user_id_event_key_unique').on(t.userId, t.eventKey)],
 )

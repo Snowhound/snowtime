@@ -226,6 +226,11 @@ Table user_settings [note: 'Per-user settings, one row per user, shared across o
   scene_pin text [note: 'An image id in scene_collection, or null to follow the calendar. The season of the image picks the tagline. Validated in the app, no CHECK.']
   timer_view text [not null, default: 'list', note: 'list, calendar, default list. The Timer page shows entries as a list or a week calendar. Validated in the app, no CHECK.']
   calendar_weekend integer [not null, default: 0, note: 'Boolean 0/1 (CHECK), default 0. The calendar shows Saturday and Sunday even when they have no time.']
+  show_calendar_events integer [not null, default: 1, note: 'Boolean 0/1 (CHECK), default 1. The Timer page shows calendar events at all: the first switch of the Events popover.']
+  show_events_without_guests integer [not null, default: 1, note: 'Boolean 0/1 (CHECK), default 1. Timed events and focus time that invite no one else show, and auto-track logs them. All-day events, out of office, and working locations show either way.']
+  show_tasks integer [not null, default: 0, note: 'Boolean 0/1 (CHECK), default 0. Tasks with a time from the calendar show. Auto-track never logs them.']
+  show_declined_events integer [not null, default: 0, note: 'Boolean 0/1 (CHECK), default 0. Events the user declined show.']
+  show_hidden_events integer [not null, default: 0, note: 'Boolean 0/1 (CHECK), default 0. The events the user hid (calendar_hidden_event) show faded in the calendar, to show again. The list leaves them out either way.']
   copy_duration_pattern text [not null, default: 'H:MM:SS']
   copy_duration_control text [not null, default: 'text']
 }
@@ -331,6 +336,18 @@ Table calendar_source [note: 'A calendar of a connection. Deleted with its conne
   }
 }
 
+Table calendar_hidden_event [note: 'An event key the user hid (subtask 097.06), in every organization. Stores no event. Deleted physically when the user shows it again; kept on disconnect, as entries keep their keys.'] {
+  id text [pk]
+  user_id text [not null, ref: > user.id, note: 'ON DELETE CASCADE.']
+  event_key text [not null, note: 'An occurrence key, such as google:<calendar>:<event>, or a series key, which hides its meetings to come too. References no table.']
+  created_at integer [not null, default: `CAST(ROUND(unixepoch('subsec') * 1000) AS INTEGER)`, note: 'Audit. Epoch ms, set by the database.']
+  created_by text [not null, ref: > user.id, note: 'Audit. Acting user, set by the app per request.']
+
+  indexes {
+    (user_id, event_key) [unique, note: 'A key is hidden once per user.']
+  }
+}
+
 TableGroup auth [color: #BAB0AC] {
   user
   session
@@ -358,4 +375,5 @@ TableGroup tracking [color: #59A14F] {
 TableGroup calendar [color: #F28E2B] {
   calendar_connection
   calendar_source
+  calendar_hidden_event
 }

@@ -19,7 +19,7 @@ popover, and Settings lists the rules. Manual logging uses rules at once; auto-t
 - An event with no rule takes the project of the user's latest entry with the same
   description in the last 90 days, if any, as a suggestion the user can change. Subtask 02
   suggests from the entries the timer has loaded (`suggestProject`); this subtask reads the
-  90 days from the server.
+  90 days from task 099's recent-work call.
 - A rule whose project is archived or deleted no longer applies; its events log without a
   project, and Settings marks the rule.
 - Known gap: when someone edits "this and following events" in Google, Google starts a new

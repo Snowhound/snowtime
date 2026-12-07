@@ -464,6 +464,16 @@
   "timer_view": "View",
   "timer_view_layout": "Layout",
   "timer_view_all_settings": "All settings",
+  "timer_view_settings_events": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "View settings, {count} event not shown",
+        "countPlural=*": "View settings, {count} events not shown"
+      }
+    }
+  ],
   "timer_recent": "Continue recent",
   "timer_recent_empty": "Recent entries appear here.",
   "timer_summary": "Summary",
@@ -533,6 +543,7 @@
   "meeting_out_of_office": "Out of office",
   "meeting_working_location": "Working location",
   "meeting_focus_time": "Focus time",
+  "meeting_task": "Task",
   "meeting_response_organizer": "You organize it",
   "meeting_response_accepted": "You accepted",
   "meeting_response_tentative": "You said maybe",
@@ -559,6 +570,63 @@
   "meeting_log_days": "Log {count} days",
   "meeting_logged_one": "Logged “{title}”: {when}.",
   "meeting_logged_many": "Logged {count} entries: {titles}.",
+  "meeting_hide": "Hide",
+  "meeting_hide_menu": "Hide…",
+  "meeting_hide_meeting": "Hide this meeting",
+  "meeting_hide_event": "Hide this event",
+  "meeting_hide_this": "This meeting",
+  "meeting_hide_series": "Every meeting in the series",
+  "meeting_show_again": "Show again",
+  "meeting_show_meeting_again": "Show this meeting again",
+  "meeting_show_event_again": "Show this event again",
+  "meeting_show_series_again": "Show the series again",
+  "meeting_hidden_meeting": "You hid this meeting. It isn't listed in Log meetings or auto-tracked.",
+  "meeting_hidden_event": "You hid this event. It isn't listed in Log meetings or auto-tracked.",
+  "meeting_hidden_series": "You hid every meeting in this series. They aren't listed in Log meetings or auto-tracked.",
+  "meeting_hid_one": "Hid “{title}” on {day}.",
+  "meeting_hid_series": "Hid every meeting in “{title}”, those to come too.",
+  "meeting_shown_one": "“{title}” shows again.",
+  "meeting_shown_series": "Every meeting in “{title}” shows again.",
+  "meeting_hide_title": "Hide “{title}”",
+  "meeting_hid_row": "Hid “{title}”.",
+  "meeting_hid_row_series": "Hid every meeting in “{title}”.",
+  "meeting_hide_rest": "Hide every meeting in the series",
+  "events_button": "Events",
+  "events_not_shown": "· {count} not shown",
+  "events_button_label": "Events, {count} not shown",
+  "events_title": "Calendar events",
+  "events_show": "Show calendar events",
+  "events_without_guests": "Events without guests",
+  "events_without_guests_hint": "Time blocked for yourself and focus time",
+  "events_tasks": "Tasks",
+  "events_tasks_hint": "Tasks with a time from Google Calendar",
+  "events_declined": "Declined events",
+  "events_hidden": "Hidden events",
+  "events_hidden_hint": "This week you hid {list}. Turn this on to view them dimmed and unhide them.",
+  "events_hidden_none": "You haven't hidden anything this week.",
+  "events_hidden_meetings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} meeting",
+        "countPlural=*": "{count} meetings"
+      }
+    }
+  ],
+  "events_hidden_series": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} series",
+        "countPlural=*": "{count} series"
+      }
+    }
+  ],
+  "events_settings_link": "Manage calendars in Settings",
+  "meeting_no_guests": "Only you, no guests",
+  "meeting_hidden_label": "{label}, hidden",
   "meetings_reconnect": "Your calendar needs reconnecting, so its meetings aren't shown. Your entries aren't affected.",
   "log_meetings": "Log meetings",
   "log_meetings_description": "Checked meetings become entries. Meetings that haven't started, and those you declined, start unchecked. An all-day event logs as {hours} h from {time} when you check it.",
@@ -574,6 +642,50 @@
   "log_entry_deleted": "Its entry was deleted",
   "log_skip_declined": "You declined it",
   "log_skip_focus_time": "Focus time, not a meeting",
+  "log_skip_task": "Task, not a meeting",
+  "log_skip_hidden": "You hid it",
+  "log_skip_without_guests": "No guests",
+  "log_not_listed": "Left out by your Events settings: {list}.",
+  "log_not_listed_hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} hidden event",
+        "countPlural=*": "{count} hidden events"
+      }
+    }
+  ],
+  "log_not_listed_without_guests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} event without guests",
+        "countPlural=*": "{count} events without guests"
+      }
+    }
+  ],
+  "log_not_listed_tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task",
+        "countPlural=*": "{count} tasks"
+      }
+    }
+  ],
+  "log_not_listed_declined": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} declined event",
+        "countPlural=*": "{count} declined events"
+      }
+    }
+  ],
   "log_project_for": "Project for {title}",
   "log_checked": "{count} checked, {hours} in all.",
   "log_none_checked": "No meetings checked.",

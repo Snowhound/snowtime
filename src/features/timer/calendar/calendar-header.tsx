@@ -86,7 +86,7 @@ export function CalendarHeader(props: {
         <h2 id="calendar-week" class="ml-1 font-medium" aria-live="polite">
           {weekLabel()}
         </h2>
-        <div class="ml-auto flex items-center gap-3">
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <Show when={props.total}>
             <span class="text-muted-foreground flex items-baseline gap-1.5 text-sm">
               {m.calendar_week_total()}

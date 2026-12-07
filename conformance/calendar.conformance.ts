@@ -1,6 +1,7 @@
-// The calendar's calls on the contract (task 097.02), over HTTP. The server under test has no
-// calendar provider's client, so these cover what needs no provider: reading calendars and
-// events without a connection, the refusals, and logging entries with event keys.
+// The calendar's calls on the contract (tasks 097.02 and 097.06), over HTTP. The server under
+// test has no calendar provider's client, so these cover what needs no provider: reading
+// calendars and events without a connection, the refusals, logging entries with event keys,
+// and hiding a key and showing it again.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { v7 as uuidv7 } from 'uuid'
 import { COMPANY, SEED_NOW } from '../perf/lib/database'
@@ -42,6 +43,7 @@ describe('calendars', () => {
     expect(await member('listCalendarEvents', { organizationId, ...range })).toEqual({
       events: [],
       logs: [],
+      hidden: [],
       connections: [],
     })
   })
@@ -86,6 +88,30 @@ describe('calendars', () => {
       status: 404,
       body: refused('NOT_FOUND', 'calendar_connection_not_found'),
     })
+  })
+})
+
+describe('hiding events', () => {
+  test('hides a key and shows it again, each twice without harm', async () => {
+    const key = `google:conformance:${uuidv7()}`
+    expect(await member('hideCalendarEvent', { key })).toEqual({ key, hidden: true })
+    expect(await member('hideCalendarEvent', { key })).toEqual({ key, hidden: true })
+    expect(await member('showCalendarEvent', { key })).toEqual({ key, hidden: false })
+    expect(await member('showCalendarEvent', { key })).toEqual({ key, hidden: false })
+  })
+
+  test('a key that is not one is refused, and so is a write from the app without a session', async () => {
+    const { status, body } = await send('hideCalendarEvent', { key: 'not a key' })
+    expect(status).toBe(400)
+    expect(body).toMatchObject({ error: { key: 'validation_invalid' } })
+    const key = `google:conformance:${uuidv7()}`
+    const app = { origin: headers.origin }
+    for (const name of ['hideCalendarEvent', 'showCalendarEvent'] as const) {
+      expect(await send(name, { key }, app)).toEqual({
+        status: 401,
+        body: refused('UNAUTHENTICATED', 'sign_in_required'),
+      })
+    }
   })
 })
 

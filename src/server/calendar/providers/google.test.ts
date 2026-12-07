@@ -39,7 +39,19 @@ describe('mapEvent', () => {
       free: false,
       response: 'organizer',
       kind: 'event',
+      guests: false,
     })
+  })
+
+  test('guests: someone besides the user, not a room, or a list Google shortened', () => {
+    const me = { self: true, responseStatus: 'accepted' }
+    const room = { resource: true, responseStatus: 'accepted' }
+    expect(map({})?.guests).toBe(false)
+    expect(map({ attendees: [me] })?.guests).toBe(false)
+    expect(map({ attendees: [me, room] })?.guests).toBe(false)
+    expect(map({ attendees: [me, room], attendeesOmitted: true })?.guests).toBe(true)
+    expect(map({ attendees: [me, { responseStatus: 'needsAction' }] })?.guests).toBe(true)
+    expect(map({ eventType: 'focusTime', attendees: [me] })?.guests).toBe(false)
   })
 
   test('an occurrence of a series carries the series key', () => {
@@ -77,6 +89,13 @@ describe('mapEvent', () => {
     expect(map({ eventType: 'outOfOffice' })?.kind).toBe('out_of_office')
     expect(map({ eventType: 'focusTime' })?.kind).toBe('focus_time')
     expect(map({ eventType: 'workingLocation' })?.kind).toBe('working_location')
+  })
+
+  test('focus time shown as free is a task with a time; booked focus time is busy', () => {
+    expect(map({ eventType: 'focusTime', transparency: 'transparent' })?.kind).toBe('task')
+    expect(map({ eventType: 'focusTime', transparency: 'opaque' })?.kind).toBe('focus_time')
+    // Only focus time: a free event is still an event.
+    expect(map({ transparency: 'transparent' })?.kind).toBe('event')
   })
 
   test('cancelled occurrences, unknown event types, and events without times are left out', () => {
@@ -190,6 +209,10 @@ describe('googleCalendar', () => {
       'workingLocation',
       'focusTime',
     ])
+    // The attendees' fields that tell guests from the user and rooms.
+    expect(calls[0].url.searchParams.get('fields')).toContain(
+      'attendees(self,resource,responseStatus),attendeesOmitted',
+    )
     expect((calls[0].init!.headers as Record<string, string>).authorization).toBe('Bearer token')
   })
 

@@ -1514,6 +1514,53 @@ The rejected looks, and the entry editing the page grew from, were removed on 20
 are in commit `70a034d`. Checked then with agent-browser in Chrome at 1400 px: every fixture,
 the popover, Log, the dialog, the list's rows, and auto-track, with no browser errors.
 
+### [calendar-hiding.html](calendar-hiding.html) — Hiding calendar events
+
+Decision: how a user keeps calendar events they won't log out of the Timer page: one event or a
+whole series they hide, and kinds of event they turn off. A user asked on 2026-12-02: Google
+Tasks with a time filled the calendar, and nothing could be dismissed. A Workspace calendar
+passes such a task as focus time, shown as free, without guests (seen 2026-12-07). The page
+starts from `calendar-events.html` and changes only what hiding touches.
+
+- **Hide** sits at the start of the event popover's footer, apart from Log. A one-off hides at
+  once; a series opens a menu, **This meeting** or **Every meeting in the series**, the latter
+  including meetings to come. Every event can be hidden, all-day ones and out of office too.
+  The status line says what was hidden, with Undo, which takes focus.
+- **In the list**, a meeting's row has a Hide icon button after Log. The row keeps its place as
+  "Hid “Standup”." with Undo, and for a series **Hide every meeting in the series**, until the
+  next change.
+- **A hidden event** isn't drawn, listed in Log meetings, or auto-tracked. Hiding is per user,
+  across organizations: the key of the occurrence or of the series, as logging stores a key.
+  Logging it by hand still works.
+- **Events**, in the calendar's toolbar and the list's header, opens a popover of user settings,
+  saved at once: **Show calendar events**; **Events without guests** (time blocked for
+  oneself, focus time, and tasks with a time); **Declined events**, off by default; and
+  **Hidden events**, off. Its button names how many events of the week it leaves out
+  ("Events · 25 not shown"), so a filter isn't forgotten.
+- **Events without guests** off also keeps auto-track from logging them. All-day events, out of
+  office, and working locations frame the day, so only hiding removes them.
+- **Hidden events** on draws hidden events faded and in italics with an eye-off icon. Their
+  popover says what was hidden and offers **Show again**; the list still leaves them out.
+- **Log meetings** lists what the calendar shows and names what it leaves out: "Not listed, as in
+  your calendar: 3 hidden events."
+- **The popover** says "Only you, no guests" for an event without guests, in place of the
+  user's answer.
+
+Fixtures: typical week (with a block the user made for themselves, and Lunch as a series), many
+tasks with times (four 30-minute tasks a day as focus time without guests), some hidden already
+(Lunch as a series, this week's town hall and release notes), and the fixtures of
+`calendar-events.html`.
+
+Open: whether Google marks a task apart from focus time the user booked; if it does, a task
+kind can have its own switch. Settings has no list of hidden series yet; Hidden events in the
+popover is the way back.
+
+Approved on 2026-12-07, to build in subtasks 097.06 and 097.07.
+
+Checked on 2026-12-07 with agent-browser in Chrome at 1440, 850, and 390 px, in light and dark
+mode: hiding one meeting and a series from the popover and the list, Undo, each switch, Show
+again, and Log meetings with hidden events, with no browser errors.
+
 ## Adding issues to tracker entries
 
 `timer.html` and the app have an Add issue link in empty Ticket cells in Wide page, a button at the

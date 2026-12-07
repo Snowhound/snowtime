@@ -10,7 +10,9 @@ the timer bar stays. Its code is in `src/features/timer/calendar/`, with the tim
 - Settings: `timer_view` (`list` or `calendar`, default `list`) is the header's List | Calendar
   switch, so the page opens the way the user left it. `calendar_weekend` (default off) is the
   toolbar's Weekend toggle; a week with weekend time shows the weekend anyway. Show summary
-  applies to the list only, so the View popover hides it in Calendar view.
+  applies to the list only, so the View popover hides it in Calendar view. In List view with a
+  calendar connected, the View popover also holds the calendar events switches ("Filters" in
+  [calendar.md](calendar.md)).
 - Data: the calendar loads each shown week with `listEntries`, from the week's first day to
   the next week's in the user's zone and week start, which is well within its 93-day limit.
   The route's loader loads the current week when the view is Calendar. The running entry
@@ -206,7 +208,10 @@ it. Reports' totals copy as well.
   user across devices: time zone, week start, language (`locale`), theme, timer layout,
   whether the summary shows, compact entry rows (`compact_rows`), compact header buttons
   (`compact_buttons`), the Wide page setting (`wide_timer`), the Timer page's view and the
-  calendar's weekend (`timer_view`, `calendar_weekend`; see "Timer calendar"), the app icon
+  calendar's weekend (`timer_view`, `calendar_weekend`; see "Timer calendar"), which
+  calendar events show (`show_calendar_events`, `show_events_without_guests`,
+  `show_tasks`, `show_declined_events`, `show_hidden_events`; "Filters" in [calendar.md](calendar.md)),
+  the app icon
   (`app_icon`, the header mark and favicon), the seasonal scene (`scene_collection`,
   `scene_pin`, `scene_background`, `scene_strength`, `surfaces`, `scene_weather`, `scene_intro`,
   `scene_tagline`), and
@@ -238,8 +243,8 @@ it. Reports' totals copy as well.
   passes it to Paraglide, which sets the cookie, and renders the page again.
 - The app validates the text values (`src/server/settings/settings.schemas.ts`); their columns
   have no `CHECK`, so adding a value needs no table rebuild. The booleans (`show_summary`,
-  `compact_rows`, `compact_buttons`, `wide_timer`, `calendar_weekend`, and the scene's switches)
-  keep the usual 0/1 `CHECK`.
+  `compact_rows`, `compact_buttons`, `wide_timer`, `calendar_weekend`, the event filters, and the
+  scene's switches) keep the usual 0/1 `CHECK`.
 - Compact buttons (`compact_buttons`, off by default) shows only the icons of the Timer
   header's List, Calendar, and Add entry, with tooltips that name them. Off, they keep their
   labels.
@@ -263,9 +268,56 @@ offering to replace the entry with recent work.
 
 The timer remembers the last selected project per user and organization in this browser,
 including an explicit No project choice. Starting, selecting recent work, or editing the
-running timer's project updates it. Stopping clears the description and issue, and keeps
+running timer's project updates it. It is a draft, not a pick: a used description typed in
+full replaces it (see "Recent work"). Stopping clears the description and issue, and keeps
 that project for the next timer. A saved project must still be available and active.
 
 This is a browser draft in `localStorage`, rather than a user setting: it reduces repeated
 project selection without adding a server write for an unfinished timer. A running timer
 always shows its own project, including when it runs in another organization.
+
+## Recent work
+
+The description fields of the timer bar and the entry popover suggest the user's work of
+the last 90 days, and a used description typed in full fills in its project (task 099). A
+user asked on 2026-12-02 for "an earlier description with its project": the loaded entries
+cover only 14 days (`RECENT_DAYS`) until "Show earlier entries" adds more.
+
+- **The call.** `listRecentWork` (`GET .../entries/recent-work`, [docs/api.md](../api.md))
+  answers the user's distinct work in the organization, each a description, ticket, and
+  project with when its latest entry started, over the 90 days up to now: newest first, at
+  most 200. Entries with neither a description nor a ticket are left out, and so is work on
+  an archived project. The `(organization_id, user_id, started_at)` index finds the
+  entries, and SQLite groups and sorts them in temporary B-trees. On the company seed on
+  2026-12-07, a user's 262 entries of 90 days gave 149 pieces of work (26 KB) in a median
+  0.6 ms, read from a local file; it needs no index of its own.
+- **Caching.** The timer view reads it per organization and user (`recentWorkQuery` in
+  `src/features/timer/queries.ts`). The route's loader doesn't wait for it: until it
+  arrives, the fields suggest the loaded entries. Starting a timer and creating, editing,
+  or deleting entries mark it stale, so it is read again after the write.
+- **Merging.** `mergeWork` (`src/features/timer/entries.ts`) applies the call's rules to
+  the loaded entries and the call's answer together: the 90 days up to now, each work once,
+  only work whose project can be picked (`canPick`: none, or a listed project that isn't
+  archived), newest first, at most 200. The window holds for the loaded entries too, so
+  "Show earlier entries" doesn't widen what is suggested or filled. Where both have a work,
+  the loaded entries' copy counts, because they already show a write the call's answer may
+  not have. `suggestWork` matches the typed text in the ticket or description in any case,
+  leaves out the work already in the fields, and shows eight.
+- **Filling the project.** When the typed description matches merged work in full, trimmed
+  and in any case, the project becomes the newest such work's project, or No project for
+  work without one (`matchProject`; `createProjectFill` in `project-fill.ts`). The fill
+  never replaces a project the user picked in this edit, No project included. Selecting the
+  option the field already shows counts as a pick: `ProjectSelect` reports every selection
+  from its open list (`onPick`), not only a changed value. The timer's remembered project
+  and an edited entry's saved project count as not picked. Typing on past the match puts
+  back the project the fill replaced, unless the new text has a match of its own.
+  - In the timer, an edit lasts until the timer stops, so a project picked before Start
+    stays picked while it runs. The running timer saves a filled project with its
+    description, on Enter or when the field is left.
+  - In the entry popover, an edit lasts while it is open. A new entry's kept draft carries
+    whether its project was picked and the project the fill replaced, so typing on after
+    reopening it puts back the same project.
+- **Not offered** in the list's inline rows and the Wide table, which keep a plain
+  `DescriptionField`: picking there would change an existing entry's project too. They
+  get suggestions once someone asks for them. Subtask 097.03 is to suggest a meeting's
+  project from the same answer.

@@ -20,6 +20,9 @@ provider-neutral, so Outlook or an iCal feed later adds an adapter and no schema
 | 03  | [A project per series](03-series-projects.md)                                  | 02         |
 | 04  | [Auto-track](04-auto-track.md)                                                 | 03         |
 | 05  | [Google verification](05-google-verification.md)                               | 02         |
+| 06  | [Hide events](06-hide-events.md)                                               | 02         |
+| 07  | [Event filters](07-event-filters.md)                                           | 06         |
+| 08  | [A Tasks switch](08-tasks-switch.md)                                           | 07         |
 
 The prototype comes first and is approved before any build: the views matter more than the
 mechanics, and the build follows the approved design. Subtasks 02 to 04 each ship on their
@@ -74,7 +77,8 @@ interface CalendarEvent {
   allDay: boolean
   free: boolean // shown as free, not busy
   response: 'organizer' | 'accepted' | 'tentative' | 'none' | 'declined'
-  kind: 'event' | 'out_of_office' | 'working_location' | 'focus_time'
+  kind: 'event' | 'out_of_office' | 'working_location' | 'focus_time' | 'task'
+  guests: boolean // someone besides the user is invited
 }
 ```
 
@@ -91,7 +95,7 @@ disconnecting and reconnecting a calendar keeps what was logged and deleted.
 
 ### Data model
 
-Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds the first two tables and the entry column, subtask 03 the rules.
+Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds the first two tables and the entry column, subtask 03 the rules, subtask 06 the hidden keys.
 
 | Table or column             | Holds                                                                                                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,6 +103,7 @@ Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds th
 | `calendar_source`           | A calendar of a connection: its provider id, name, and color; `shown`; `auto_track_organization_id` (null when off) and `auto_track_since`. One column for the organization is what keeps a calendar auto-tracking into one organization.                                                                 |
 | `calendar_series_rule`      | Per organization and user, a series key, its `project_id`, whether auto-track logs it, and the series' last seen title for listing in Settings.                                                                                                                                                           |
 | `time_entry.calendar_event` | The key of the event the entry was logged from, or null; for an all-day event logged as a day, the event's key plus `:<date>`. A partial unique index on (`user_id`, `calendar_event`) where it isn't null covers deleted rows too, so a meeting is logged once per user and a deleted one stays deleted. |
+| `calendar_hidden_event`     | Per user, a key the user hid: an occurrence's, or a series' for every meeting of it, those to come too. Unique per user and key; deleted when the user shows it again. Stores no event.                                                                                                                   |
 
 Disconnecting deletes the connection, its tokens, and its sources physically and revokes
 the token at the provider. Entries keep their `calendar_event`, which references no table.

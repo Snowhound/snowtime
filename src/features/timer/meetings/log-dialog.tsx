@@ -1,8 +1,10 @@
 // Log meetings (prototypes/calendar-events.html): a range's meetings, the calendar's week by
 // default, each with a checkbox and the project it logs to. A meeting starts checked once it has
 // started and auto-track would log it; an all-day event is listed per day, unchecked, to log as a
-// day. A day's heading checks or unchecks all its meetings not yet logged. One save is one
-// createEntries, at most MAX_BATCH_ENTRIES, with one Undo.
+// day. What the Events popover leaves out of the calendar isn't listed, and a line under the list
+// counts it (prototypes/calendar-hiding.html). A day's heading checks or unchecks all its
+// meetings not yet logged. One save is one createEntries, at most MAX_BATCH_ENTRIES, with one
+// Undo.
 import CheckIcon from 'lucide-solid/icons/check'
 import LoaderCircleIcon from 'lucide-solid/icons/loader-circle'
 import { For, Show, createMemo, createSignal } from 'solid-js'
@@ -37,6 +39,7 @@ import type { Region } from '~/lib/holidays/holidays'
 import type { Project } from '~/lib/queries/projects'
 import { useQuery } from '~/lib/queries/use-query'
 import { m } from '~/paraglide/messages.js'
+import { getLocale } from '~/paraglide/runtime.js'
 import { type CalendarEvent, MAX_EVENT_DAYS } from '~/server/calendar/calendar.schemas'
 import { MAX_BATCH_ENTRIES } from '~/server/entries/entries.schemas'
 import { formatRange } from '../calendar/calendar-block'
@@ -45,9 +48,13 @@ import { meetingTitle } from './event-block'
 import {
   DAY_HOURS,
   DAY_START,
+  type EventFilters,
+  LEFT_OUT,
+  type LeftOut,
   type Loggable,
   type LogState,
   type SkipReason,
+  leftOutCounts,
   loggablesIn,
   logState,
   skipReason,
@@ -66,12 +73,22 @@ const PRESET_LABELS = {
 }
 
 const SKIPS: Record<SkipReason, () => string> = {
+  hidden: m.log_skip_hidden,
+  without_guests: m.log_skip_without_guests,
   all_day: m.meeting_all_day,
   working_location: m.meeting_working_location,
   out_of_office: m.meeting_out_of_office,
   focus_time: m.log_skip_focus_time,
+  task: m.log_skip_task,
   declined: m.log_skip_declined,
   free: m.meeting_shown_free,
+}
+
+const NOT_LISTED: Record<LeftOut, (inputs: { count: number }) => string> = {
+  hidden: m.log_not_listed_hidden,
+  without_guests: m.log_not_listed_without_guests,
+  task: m.log_not_listed_tasks,
+  declined: m.log_not_listed_declined,
 }
 
 function presetRange(preset: Preset, today: IsoDate, weekStart: WeekStart) {
@@ -101,6 +118,9 @@ export function LogDialog(props: {
   // The project a meeting starts with, which the user can change.
   suggest: (event: CalendarEvent) => string | null
   entryKeys: ReadonlySet<string>
+  // The Events popover's switches, which leave out of the list what they leave out of the
+  // calendar.
+  filters: EventFilters
   formatTime: (ms: number) => string
   onLog: (choices: LogChoice[]) => void
   onClose: () => void
@@ -129,8 +149,18 @@ export function LogDialog(props: {
   function stateOf(key: string): LogState {
     return logState(key, props.entryKeys, events.data?.logs ?? [], props.organizationId)
   }
+  const hidden = createMemo(() => new Set(events.data?.hidden))
   const items = createMemo(() =>
-    valid() ? loggablesIn(events.data?.events ?? [], range(), props.zone, props.region) : [],
+    valid()
+      ? loggablesIn(
+          events.data?.events ?? [],
+          hidden(),
+          props.filters,
+          range(),
+          props.zone,
+          props.region,
+        )
+      : [],
   )
   function selectable(item: Loggable) {
     const state = stateOf(item.key)
@@ -139,7 +169,7 @@ export function LogDialog(props: {
   function pick(item: Loggable) {
     return (
       picks[item.key] ?? {
-        checked: startsChecked(item, stateOf(item.key), props.now),
+        checked: startsChecked(item, stateOf(item.key), hidden(), props.filters, props.now),
         projectId: props.suggest(item.event) ?? '',
       }
     )
@@ -175,8 +205,27 @@ export function LogDialog(props: {
     }
     if (item.startedAt > props.now) return m.log_not_started()
     if (state === 'deleted') return m.log_entry_deleted()
-    const reason = skipReason(item.event)
+    const reason = skipReason(item.event, hidden(), props.filters)
     return reason ? SKIPS[reason]() : ''
+  }
+
+  // What the switches leave out of the range, so nothing goes missing unseen: the events that
+  // start in it, as listed, and aren't logged.
+  function notListed() {
+    if (!valid()) return ''
+    const { from, to } = range()
+    const read = (events.data?.events ?? []).filter(
+      (e) =>
+        e.kind !== 'working_location' &&
+        e.startedAt.getTime() >= from &&
+        e.startedAt.getTime() < to &&
+        stateOf(e.key) !== 'here',
+    )
+    const counts = leftOutCounts(read, hidden(), props.filters)
+    const parts = LEFT_OUT.filter((r) => counts[r]).map((r) => NOT_LISTED[r]({ count: counts[r] }))
+    if (!parts.length) return ''
+    const list = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(parts)
+    return m.log_not_listed({ list })
   }
 
   function save() {
@@ -378,6 +427,9 @@ export function LogDialog(props: {
             </Show>
           </Show>
         </p>
+        <Show when={notListed()}>
+          {(text) => <p class="text-muted-foreground -mt-2 text-xs">{text()}</p>}
+        </Show>
         <DialogFooter class="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => props.onClose()}>
             {m.confirm_cancel()}

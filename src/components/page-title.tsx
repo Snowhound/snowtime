@@ -2,10 +2,11 @@
 // prototypes/README.md). From 1024 px the tagline is centered on the title area, the title's
 // parent, level with the title, unless it would come within 24 px of the title or the area's
 // other content, such as the row's actions; otherwise, and on narrower screens, it sits under
-// the title. It's placed again when the area resizes, once the fonts load, and when the season
-// changes. The title's parent must be `relative`. `centerOn` centers it on part of the area
-// instead, such as the settings page's cards beside their section links. Until it is first
-// placed, such as in the server's HTML, CSS centers it from 1024 px as the script usually does
+// the title. It's placed again when the area or its other content resizes, such as actions
+// that show once their data loads, once the fonts load, and when the season changes. The
+// title's parent must be `relative`. `centerOn` centers it on part of the area instead, such
+// as the settings page's cards beside their section links. Until it is first placed, such as
+// in the server's HTML, CSS centers it from 1024 px as the script usually does
 // (`page-tagline`), so it doesn't show under the title and then move; with `centerOn`, which
 // CSS can't follow, it is hidden until then.
 //
@@ -161,7 +162,11 @@ export function PageTitle(props: { title: string; centerOn?: () => HTMLElement |
 
   onMount(() => {
     const observer = new ResizeObserver(placeAndShow)
-    if (row.parentElement) observer.observe(row.parentElement)
+    const area = row.parentElement
+    if (area) {
+      observer.observe(area)
+      for (const child of area.children) if (child !== row) observer.observe(child)
+    }
     // The element to center on may render later, so it is observed once it does.
     createEffect(() => {
       const el = props.centerOn?.()

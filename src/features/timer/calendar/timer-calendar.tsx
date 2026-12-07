@@ -40,7 +40,7 @@ import { useQuery } from '~/lib/queries/use-query'
 import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
-import type { UpdateEntryInput } from '~/server/entries/entries.schemas'
+import type { RecentWork, UpdateEntryInput } from '~/server/entries/entries.schemas'
 import { changedFields, entryLabel, lastEnded } from '../entries'
 import { EntryPopover, type EntryPopoverTarget, type EntryPopoverValues } from '../entry-popover'
 import {
@@ -50,7 +50,8 @@ import {
   type MeetingItem,
   meetingTitle,
 } from '../meetings/event-block'
-import { EventPopover, type EventTarget } from '../meetings/event-popover'
+import { EventPopover, type EventTarget, type HideScope } from '../meetings/event-popover'
+import { EventsPopover } from '../meetings/events-popover'
 import { type LogChoice, LogDialog } from '../meetings/log-dialog'
 import { createMeetingState } from '../meetings/meeting-state'
 import { suggestProject, workOf } from '../meetings/meetings'
@@ -130,6 +131,8 @@ export function TimerCalendar(props: {
   running: RunningTimer | null
   // Recent stopped entries, for the popover's suggestions and a new entry's project.
   recent: readonly StoppedEntry[]
+  // The server's recent work, for the popover's suggestions.
+  recentWork: readonly RecentWork[]
   issueLinks: string | null
   controls: (controls: CalendarControls) => void
 }) {
@@ -230,6 +233,11 @@ export function TimerCalendar(props: {
     dotOf,
     needsReconnect,
     refresh: refreshEvents,
+    hiddenAsOf,
+    hide,
+    show,
+    leftOutIn,
+    hiddenIn,
   } = createMeetingState({
     get organizationId() {
       return props.organizationId
@@ -238,6 +246,7 @@ export function TimerCalendar(props: {
     entries,
     zone,
     region,
+    filters: () => props.settings,
   })
   const meetings = createMemo<MeetingItem[]>(() =>
     shownEvents()
@@ -451,6 +460,34 @@ export function TimerCalendar(props: {
   }
   function suggest(event: CalendarEvent) {
     return suggestProject(event, [...props.recent, ...entries()], props.projects)
+  }
+  // Hiding an event or its series, and showing it again, with Undo in the status line.
+  let statusUndo: HTMLButtonElement | undefined
+  function hideEvent(event: CalendarEvent, scope: HideScope) {
+    setEventTarget(null)
+    const key = scope === 'series' && event.seriesKey ? event.seriesKey : event.key
+    hide(key, handlers)
+    const title = meetingTitle(event)
+    const day = formatDateTime(event.startedAt.getTime(), zone(), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+    setStatus({
+      text: key === event.key ? m.meeting_hid_one({ title, day }) : m.meeting_hid_series({ title }),
+      undo: () => show(key, handlers),
+    })
+  }
+  function showEvent(event: CalendarEvent) {
+    setEventTarget(null)
+    const series = hiddenAsOf(event) === 'series' && event.seriesKey
+    const key = series || event.key
+    show(key, handlers)
+    const title = meetingTitle(event)
+    setStatus({
+      text: series ? m.meeting_shown_series({ title }) : m.meeting_shown_one({ title }),
+      undo: () => hide(key, handlers),
+    })
   }
 
   // Log meetings, on today or a list day's range.
@@ -946,6 +983,12 @@ export function TimerCalendar(props: {
         onDay={setDay}
         actions={
           <Show when={connected()}>
+            <EventsPopover
+              settings={props.settings}
+              leftOut={leftOutIn(range())}
+              hidden={hiddenIn(range())}
+              onError={failed}
+            />
             <Button
               variant="outline"
               size="sm"
@@ -984,7 +1027,12 @@ export function TimerCalendar(props: {
             if (chip) openEvent(chip.dataset.event!, chip)
           }}
         >
-          <AllDayStrip columns={columns()} eventsOn={allDayOn} logged={allLogged} />
+          <AllDayStrip
+            columns={columns()}
+            eventsOn={allDayOn}
+            logged={allLogged}
+            hidden={(event) => !!hiddenAsOf(event)}
+          />
         </div>
       </Show>
       <div
@@ -1036,6 +1084,7 @@ export function TimerCalendar(props: {
                       top={away.top}
                       bottom={away.bottom}
                       formatTime={formatTime}
+                      hidden={!!hiddenAsOf(away.entry.event)}
                     />
                   )}
                 </For>
@@ -1059,6 +1108,9 @@ export function TimerCalendar(props: {
                                 (laidPiece() as Placed<MeetingItem>).entry.event.key
                               }
                               dot={dotOf((laidPiece() as Placed<MeetingItem>).entry.event)}
+                              hidden={
+                                !!hiddenAsOf((laidPiece() as Placed<MeetingItem>).entry.event)
+                              }
                             />
                           }
                         >
@@ -1104,6 +1156,7 @@ export function TimerCalendar(props: {
       </div>
       <CalendarStatus
         status={status()}
+        undoRef={(el) => (statusUndo = el)}
         pending={pending.count() > 0}
         onUndo={undo}
         onRetry={() => pending.retry()}
@@ -1116,6 +1169,7 @@ export function TimerCalendar(props: {
         weekStart={weekStart()}
         projects={props.projects}
         entries={props.recent}
+        recentWork={props.recentWork}
         issueLinks={props.issueLinks}
         owner={{ organizationId: props.organizationId, userId: props.userId }}
         region={userRegion(props.settings)}
@@ -1139,10 +1193,15 @@ export function TimerCalendar(props: {
         runningSince={props.running?.startedAt.getTime() ?? null}
         formatTime={formatTime}
         suggest={suggest}
+        below={narrow()}
         onLog={(items, projectId) => {
           setEventTarget(null)
           logMeetings(items.map((item) => ({ item, projectId })))
         }}
+        hiddenAs={hiddenAsOf}
+        onHide={hideEvent}
+        onShow={showEvent}
+        focusAfterHide={() => statusUndo}
         onClose={() => setEventTarget(null)}
       />
       <Show when={logRange()} keyed>
@@ -1158,6 +1217,7 @@ export function TimerCalendar(props: {
             now={now()}
             projects={props.projects}
             entryKeys={entryKeys()}
+            filters={props.settings}
             formatTime={formatTime}
             suggest={suggest}
             onLog={(choices) => {

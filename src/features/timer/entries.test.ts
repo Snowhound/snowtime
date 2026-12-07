@@ -5,6 +5,9 @@ import {
   readEntryTimes,
   recentRange,
   recentTickets,
+  canPick,
+  matchProject,
+  mergeWork,
   recentWork,
   suggestWork,
   summarize,
@@ -85,32 +88,138 @@ describe('recentWork', () => {
   })
 })
 
-describe('suggestWork', () => {
-  const review = work('2026-09-24T09:00:00Z', 'Code review', 'p1')
-  const archived = work('2026-09-24T08:00:00Z', 'Review copy', 'old')
-  const planning = work('2026-09-23T09:00:00Z', 'Planning', null, 'NBW-412')
-  const none = { projectId: null, ticket: null }
-  function pickable(id: string | null) {
-    return id !== 'old'
+// Work as listRecentWork answers it, last used at `at`.
+function used(
+  at: string,
+  description: string,
+  projectId: string | null,
+  ticket = null as string | null,
+) {
+  return { description, ticket, projectId, lastUsedAt: new Date(at) }
+}
+
+describe('mergeWork', () => {
+  const NOW = Date.parse('2026-09-24T12:00:00Z')
+  function any() {
+    return true
   }
 
-  test('newest work containing the text in any case, without unpickable projects', () => {
-    const entries = [planning, archived, review]
-    expect(suggestWork(entries, { ...none, description: ' REV' }, pickable)).toEqual([review])
-    expect(suggestWork(entries, { ...none, description: '' }, pickable)).toEqual([review, planning])
-  })
-
-  test('finds work by its ticket', () => {
-    expect(suggestWork([planning, review], { ...none, description: 'nbw-4' }, pickable)).toEqual([
-      planning,
+  test("adds the server's older work after the loaded entries', each work once, newest first", () => {
+    const loaded = [
+      work('2026-09-24T09:00:00Z', 'Review', 'p1'),
+      work('2026-09-23T09:00:00Z', 'Review', 'p1'),
+      work('2026-09-22T09:00:00Z', 'Planning', null, 'NBW-1'),
+    ]
+    const recent = [
+      used('2026-09-24T09:00:00Z', 'Review', 'p1'),
+      used('2026-09-22T12:00:00Z', 'Design sync', 'p2'),
+      used('2026-09-22T09:00:00Z', 'Planning', null, 'NBW-1'),
+      used('2026-07-01T09:00:00Z', 'Quarterly review', 'p2'),
+    ]
+    expect(mergeWork(loaded, recent, any, NOW)).toEqual([
+      used('2026-09-24T09:00:00Z', 'Review', 'p1'),
+      used('2026-09-22T12:00:00Z', 'Design sync', 'p2'),
+      used('2026-09-22T09:00:00Z', 'Planning', null, 'NBW-1'),
+      used('2026-07-01T09:00:00Z', 'Quarterly review', 'p2'),
     ])
   })
 
+  test("the loaded entries' copy wins: an entry moved since the server answered", () => {
+    const moved = work('2026-09-20T09:00:00Z', 'Review', 'p1')
+    const recent = [used('2026-09-24T09:00:00Z', 'Review', 'p1')]
+    expect(mergeWork([moved], recent, any, NOW)).toEqual([
+      used('2026-09-20T09:00:00Z', 'Review', 'p1'),
+    ])
+  })
+
+  test('keeps loaded entries to the 90 days up to now, as the server does', () => {
+    const loaded = [
+      work('2026-09-24T09:00:00Z', 'Review', 'p1'),
+      work('2026-09-24T15:00:00Z', 'Later today', 'p1'),
+      work('2026-06-27T09:00:00Z', 'Inside', 'p1'),
+      work('2026-06-25T09:00:00Z', 'Too old', 'p1'),
+      work('2026-09-23T09:00:00Z', '', 'p1'),
+    ]
+    expect(mergeWork(loaded, [], any, NOW).map((w) => w.description)).toEqual(['Review', 'Inside'])
+  })
+
+  test("leaves out work whose project can't be picked, then keeps the newest 200", () => {
+    const loaded = Array.from({ length: 150 }, (_, i) =>
+      work(new Date(NOW - (i + 1) * 3_600_000).toISOString(), `Loaded ${i}`, i % 10 ? 'p1' : 'old'),
+    )
+    const recent = Array.from({ length: 100 }, (_, i) =>
+      used(new Date(NOW - (200 + i) * 3_600_000).toISOString(), `Older ${i}`, null),
+    )
+    const merged = mergeWork(loaded, recent, (id) => id !== 'old', NOW)
+    expect(merged).toHaveLength(200)
+    expect(merged.some((w) => w.projectId === 'old')).toBe(false)
+    expect(merged[0].description).toBe('Loaded 1')
+    expect(merged.at(-1)!.description).toBe('Older 64')
+    // Work past the cap neither shows nor fills.
+    expect(matchProject(merged, 'Older 65')).toBeUndefined()
+    expect(suggestWork(merged, { description: 'Older 65', ticket: null, projectId: null })).toEqual(
+      [],
+    )
+  })
+})
+
+describe('canPick', () => {
+  const projects = [
+    { id: 'p1', archivedAt: null },
+    { id: 'old', archivedAt: new Date('2026-09-01T00:00:00Z') },
+  ]
+  test('no project, or a listed one that is not archived', () => {
+    expect(canPick(projects, null)).toBe(true)
+    expect(canPick(projects, 'p1')).toBe(true)
+    expect(canPick(projects, 'old')).toBe(false)
+    expect(canPick(projects, 'deleted')).toBe(false)
+  })
+})
+
+describe('suggestWork', () => {
+  const review = used('2026-09-24T09:00:00Z', 'Code review', 'p1')
+  const planning = used('2026-09-23T09:00:00Z', 'Planning', null, 'NBW-412')
+  const none = { projectId: null, ticket: null }
+
+  test('work containing the text in any case', () => {
+    const work = [review, planning]
+    expect(suggestWork(work, { ...none, description: ' REV' })).toEqual([review])
+    expect(suggestWork(work, { ...none, description: '' })).toEqual([review, planning])
+  })
+
+  test('finds work by its ticket', () => {
+    expect(suggestWork([review, planning], { ...none, description: 'nbw-4' })).toEqual([planning])
+  })
+
   test('leaves out the work already in the fields, but not the same text elsewhere', () => {
-    const other = work('2026-09-22T09:00:00Z', 'Code review', 'p2')
+    const other = used('2026-09-22T09:00:00Z', 'Code review', 'p2')
     const typed = { description: 'Code review', projectId: 'p1', ticket: null }
-    expect(suggestWork([review, other], typed, pickable)).toEqual([other])
-    expect(suggestWork([review], { ...typed, ticket: 'NBW-1' }, pickable)).toEqual([review])
+    expect(suggestWork([review, other], typed)).toEqual([other])
+    expect(suggestWork([review], { ...typed, ticket: 'NBW-1' })).toEqual([review])
+  })
+
+  test('stops at the limit', () => {
+    const work = ['a', 'b', 'c'].map((d) => used('2026-09-24T09:00:00Z', d, null))
+    expect(suggestWork(work, { ...none, description: '' }, 2)).toEqual(work.slice(0, 2))
+  })
+})
+
+describe('matchProject', () => {
+  const work = [
+    used('2026-09-23T09:00:00Z', 'Review', 'p2'),
+    used('2026-09-22T09:00:00Z', 'review', 'p1'),
+    used('2026-09-21T09:00:00Z', 'Standup', null),
+  ]
+
+  test("the newest work's project, for the whole description, trimmed and in any case", () => {
+    expect(matchProject(work, '  REVIEW ')).toBe('p2')
+    expect(matchProject(work, 'Standup')).toBeNull()
+  })
+
+  test('nothing for a part of a description, or none typed', () => {
+    expect(matchProject(work, 'Revie')).toBeUndefined()
+    expect(matchProject(work, 'Review notes')).toBeUndefined()
+    expect(matchProject(work, '  ')).toBeUndefined()
   })
 })
 

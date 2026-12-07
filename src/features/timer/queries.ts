@@ -15,6 +15,7 @@ import {
   deleteEntry,
   getFirstEntryStart,
   listEntries,
+  listRecentWork,
   updateEntry,
 } from '~/lib/api/entries'
 import { startTimer, stopTimer } from '~/lib/api/timer'
@@ -61,17 +62,36 @@ export function firstEntryQuery(organizationId: string, userId: string) {
   })
 }
 
-// The organization's entry lists and earliest start. The running timer spans organizations.
+// The user's distinct work in the organization over the last 90 days, for the description
+// fields' suggestions. A write of work reads it again (worked below); meanwhile the fields
+// merge it with the loaded entries, which show the write at once.
+export function recentWorkQuery(organizationId: string, userId: string) {
+  return queryOptions({
+    queryKey: ['recent-work', organizationId, userId],
+    queryFn: () => listRecentWork({ organizationId }),
+  })
+}
+
+// The organization's entry lists, earliest start, and recent work. The running timer spans
+// organizations.
 function entriesKey(organizationId: string) {
   return ['entries', organizationId]
 }
 function firstEntryKey(organizationId: string) {
   return ['first-entry', organizationId]
 }
+function recentWorkKey(organizationId: string) {
+  return ['recent-work', organizationId]
+}
 
 // Every write changes logged time, which Reports and the Projects view total, and the
 // session's fill summary for the tagline.
 const settled = { invalidate: [reportsKey, sessionQuery.queryKey] }
+
+// A write that adds, changes, or deletes work also changes the recent work.
+function worked(organizationId: string, ...more: QueryKey[]) {
+  return { invalidate: [...settled.invalidate, recentWorkKey(organizationId), ...more] }
+}
 
 // Whether an entry belongs in the list cached under `key`: the list's organization and user,
 // and a range it overlaps, as the listEntries rule reads them.
@@ -145,7 +165,7 @@ export function useStartTimer({ organizationId }: Keys) {
           },
         ),
       ],
-      settled,
+      worked(organizationId),
     ),
   }))
 }
@@ -208,7 +228,7 @@ export function useUpdateEntry({ organizationId }: Keys) {
           },
         ),
       ],
-      settled,
+      worked(organizationId),
     ),
   }))
 }
@@ -225,7 +245,7 @@ export function useDeleteEntry({ organizationId }: Keys) {
         ),
       ],
       // The earliest start may have been this entry's.
-      { invalidate: [...settled.invalidate, firstEntryKey(organizationId)] },
+      worked(organizationId, firstEntryKey(organizationId)),
     ),
   }))
 }
@@ -242,7 +262,7 @@ export function useDeleteEntries({ organizationId }: Keys) {
           entries.filter((e) => !ids.includes(e.id)),
         ),
       ],
-      { invalidate: [...settled.invalidate, firstEntryKey(organizationId)] },
+      worked(organizationId, firstEntryKey(organizationId)),
     ),
   }))
 }
@@ -295,7 +315,7 @@ export function useCreateEntry({ organizationId }: Keys) {
           earliest(first, input.startedAt),
         ),
       ],
-      settled,
+      worked(organizationId),
     ),
   }))
 }
@@ -319,7 +339,7 @@ export function useCreateEntries({ organizationId }: Keys) {
             input.entries.reduce((sooner, e) => earliest(sooner, e.startedAt), first),
         ),
       ],
-      settled,
+      worked(organizationId),
     ),
   }))
 }

@@ -1,15 +1,30 @@
 // Time entries in the scope's organization. Everyone writes their own entries; admins and
 // owners also write other members' entries; team leads only read their teams' entries
 // (docs/architecture/data.md, "Tenancy").
-import { and, count, desc, eq, gt, inArray, isNull, lt, min, ne, or } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  max,
+  min,
+  ne,
+  or,
+} from 'drizzle-orm'
 import type { Database, Executor } from '~/db'
-import { member, timeEntry } from '~/db/schema'
+import { member, project, timeEntry } from '~/db/schema'
 import { AppError } from '../errors'
 import { limits } from '../limits.server'
 import { assertUsableProject } from '../projects/projects.server'
 import { allInOrder, failedConstraint, live, notDeleted } from '../queries.server'
 import { isAdmin, readableUserIds, type Scope } from '../scope.server'
-import { MAX_ENTRY_MS } from './entries.schemas'
+import { MAX_ENTRY_MS, MAX_RECENT_WORK, RECENT_WORK_DAYS } from './entries.schemas'
 import type {
   CreateEntriesInput,
   CreateEntryInput,
@@ -366,4 +381,41 @@ export async function listEntries(db: Database, scope: Scope, input: ListEntries
       ),
     )
     .orderBy(desc(timeEntry.startedAt))
+}
+
+// The user's distinct work in the organization, a description, ticket, and project, that an
+// entry started in the last RECENT_WORK_DAYS days up to now: newest first, at most
+// MAX_RECENT_WORK. Entries with neither a description nor a ticket are left out, and so is
+// work whose project is archived, which can't be picked again; a live entry's project is
+// never deleted (time_entry_live_project). The description fields suggest it
+// (docs/architecture/timer.md, "Recent work"). The (organization_id, user_id, started_at)
+// index finds the entries; grouping and sorting them take temporary B-trees over the user's
+// entries of those days.
+export async function listRecentWork(db: Database, scope: Scope) {
+  const now = Date.now()
+  const lastUsedAt = max(timeEntry.startedAt)
+  const rows = await db
+    .select({
+      description: timeEntry.description,
+      ticket: timeEntry.ticket,
+      projectId: timeEntry.projectId,
+      lastUsedAt,
+    })
+    .from(timeEntry)
+    .leftJoin(project, eq(project.id, timeEntry.projectId))
+    .where(
+      and(
+        live(timeEntry, scope),
+        eq(timeEntry.userId, scope.userId),
+        gt(timeEntry.startedAt, new Date(now - RECENT_WORK_DAYS * day)),
+        lte(timeEntry.startedAt, new Date(now)),
+        or(ne(timeEntry.description, ''), isNotNull(timeEntry.ticket)),
+        isNull(project.archivedAt),
+      ),
+    )
+    .groupBy(timeEntry.description, timeEntry.ticket, timeEntry.projectId)
+    .orderBy(desc(lastUsedAt))
+    .limit(MAX_RECENT_WORK)
+  // Every group has an entry, so its latest start is never null.
+  return rows.map((row) => ({ ...row, lastUsedAt: row.lastUsedAt! }))
 }

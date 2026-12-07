@@ -44,7 +44,8 @@ import {
   createEntryEditor,
 } from './entry-fields'
 import { createLazyDays } from './lazy-days'
-import { MeetingRow } from './meetings/meeting-row'
+import type { HideScope } from './meetings/event-popover'
+import { HidMeetingRow, MeetingRow } from './meetings/meeting-row'
 import type { Entry, StoppedEntry } from './queries'
 import { createRowActivation } from './row-activation'
 
@@ -125,6 +126,10 @@ export interface ListMeetings {
   now: () => number
   onOpen: (event: CalendarEvent, anchor: HTMLElement) => void
   onLog: (event: CalendarEvent, untilNow?: boolean) => void
+  // How the user just hid a meeting, whose row keeps its place with Undo.
+  hid: (event: CalendarEvent) => HideScope | null
+  onHide: (event: CalendarEvent, scope: HideScope) => void
+  onUndoHide: () => void
 }
 
 // A day's rows newest first: entry ids, and meeting keys prefixed `event:`.
@@ -195,15 +200,31 @@ export function EntryList(
                           }
                         >
                           {(event) => (
-                            <MeetingRow
-                              event={event()}
-                              compact={props.compact}
-                              wide={props.wide}
-                              formatTime={props.meetings!.formatTime}
-                              now={props.meetings!.now()}
-                              onOpen={props.meetings!.onOpen}
-                              onLog={props.meetings!.onLog}
-                            />
+                            <Show
+                              when={props.meetings!.hid(event())}
+                              fallback={
+                                <MeetingRow
+                                  event={event()}
+                                  compact={props.compact}
+                                  wide={props.wide}
+                                  formatTime={props.meetings!.formatTime}
+                                  now={props.meetings!.now()}
+                                  onOpen={props.meetings!.onOpen}
+                                  onLog={props.meetings!.onLog}
+                                  onHide={props.meetings!.onHide}
+                                />
+                              }
+                            >
+                              {(scope) => (
+                                <HidMeetingRow
+                                  event={event()}
+                                  scope={scope()}
+                                  compact={props.compact}
+                                  onHide={props.meetings!.onHide}
+                                  onUndo={props.meetings!.onUndoHide}
+                                />
+                              )}
+                            </Show>
                           )}
                         </Show>
                       )

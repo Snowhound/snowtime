@@ -1,17 +1,30 @@
 // A meeting's popover (prototypes/calendar-events.html): what it is and the user's answer, a
 // project for this log, and Log, which saves it at once with Undo; the entry is edited after,
-// where it lands. An all-day event logs as a day on each of its workdays.
+// where it lands. An all-day event logs as a day on each of its workdays. Hide, apart from Log,
+// hides the event or its series (prototypes/calendar-hiding.html); a hidden event offers Show
+// again. An event without guests says so in place of the user's answer.
 import CalendarIcon from 'lucide-solid/icons/calendar'
 import CheckIcon from 'lucide-solid/icons/check'
+import ChevronDownIcon from 'lucide-solid/icons/chevron-down'
 import CircleAlertIcon from 'lucide-solid/icons/circle-alert'
+import CircleCheckIcon from 'lucide-solid/icons/circle-check'
+import EyeIcon from 'lucide-solid/icons/eye'
+import EyeOffIcon from 'lucide-solid/icons/eye-off'
 import HeadphonesIcon from 'lucide-solid/icons/headphones'
 import InfoIcon from 'lucide-solid/icons/info'
 import MapPinIcon from 'lucide-solid/icons/map-pin'
 import PlaneIcon from 'lucide-solid/icons/plane'
 import RepeatIcon from 'lucide-solid/icons/repeat'
+import UserIcon from 'lucide-solid/icons/user'
 import XIcon from 'lucide-solid/icons/x'
 import { type JSX, Show, createMemo, createSignal } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { Popover, PopoverContent } from '~/components/ui/popover'
 import { formatDateTime } from '~/lib/format'
 import type { Project } from '~/lib/queries/projects'
@@ -26,6 +39,9 @@ export interface EventTarget {
   event: CalendarEvent
   anchor: HTMLElement
 }
+
+// What Hide hides: the occurrence, or every meeting of its series.
+export type HideScope = 'event' | 'series'
 
 const RESPONSES = {
   organizer: [CheckIcon, m.meeting_response_organizer],
@@ -59,16 +75,39 @@ export function EventPopover(props: {
   // The project a meeting starts with, which the user can change.
   suggest: (event: CalendarEvent) => string | null
   onLog: (items: Loggable[], projectId: string | null) => void
+  hiddenAs: (event: CalendarEvent) => HideScope | null
+  onHide: (event: CalendarEvent, scope: HideScope) => void
+  onShow: (event: CalendarEvent) => void
+  // Where focus goes once a hide closes the popover and takes its anchor away: the Undo.
+  focusAfterHide: () => HTMLElement | null | undefined
   onClose: () => void
-  // Beside a calendar block; below a list row, which spans the width.
+  // Beside a calendar block; below a list row or a phone's one-day column, which span the width.
   below?: boolean
 }) {
   const shown = createMemo<EventTarget | null>((last) => props.target ?? last, null)
   // The user's pick for the shown event; until then, its suggestion.
   const [picked, setPicked] = createSignal<{ key: string; projectId: string } | null>(null)
 
+  // Set by Hide, so closing focuses its Undo rather than the anchor it takes away.
+  let hid = false
+
   function event() {
     return shown()?.event
+  }
+  function hidden() {
+    const e = event()
+    return e ? props.hiddenAs(e) : null
+  }
+  // A meeting, or another kind of event, in the Hide and Show again labels.
+  function isMeeting() {
+    const e = event()
+    return !!e && !e.allDay && e.kind === 'event'
+  }
+  function hide(scope: HideScope) {
+    const e = event()
+    if (!e) return
+    hid = true
+    props.onHide(e, scope)
   }
   function projectId() {
     const e = event()
@@ -137,6 +176,9 @@ export function EventPopover(props: {
   function note() {
     const e = event()
     if (!e) return ''
+    const as = hidden()
+    if (as === 'series') return m.meeting_hidden_series()
+    if (as === 'event') return isMeeting() ? m.meeting_hidden_meeting() : m.meeting_hidden_event()
     if (e.kind === 'working_location') return ''
     if (state() === 'elsewhere') return m.meeting_logged_elsewhere()
     if (state() === 'deleted') return m.meeting_deleted()
@@ -167,6 +209,8 @@ export function EventPopover(props: {
     const e = event()
     if (e?.kind === 'focus_time')
       return [<HeadphonesIcon class="size-4 shrink-0" />, m.meeting_focus_time()] as const
+    if (e?.kind === 'task')
+      return [<CircleCheckIcon class="size-4 shrink-0" />, m.meeting_task()] as const
     if (e?.kind === 'out_of_office')
       return [<PlaneIcon class="size-4 shrink-0" />, m.meeting_out_of_office()] as const
     if (e?.kind === 'working_location')
@@ -198,6 +242,11 @@ export function EventPopover(props: {
         }}
         onCloseAutoFocus={(e: Event) => {
           e.preventDefault()
+          if (hid) {
+            hid = false
+            props.focusAfterHide()?.focus()
+            return
+          }
           const anchor = shown()?.anchor
           if (anchor?.isConnected) anchor.focus()
         }}
@@ -226,7 +275,18 @@ export function EventPopover(props: {
                   )}
                 </Show>
                 <Show when={kind()}>{(k) => <Fact icon={k()[0]}>{k()[1]}</Fact>}</Show>
-                <Show when={!e().allDay && e().kind === 'event'}>
+                <Show
+                  when={
+                    !e().allDay &&
+                    !e().guests &&
+                    (e().kind === 'event' || e().kind === 'focus_time')
+                  }
+                >
+                  <Fact icon={<UserIcon class="size-4 shrink-0" aria-hidden="true" />}>
+                    {m.meeting_no_guests()}
+                  </Fact>
+                </Show>
+                <Show when={!e().allDay && e().kind === 'event' && e().guests}>
                   {(() => {
                     const [Icon, text] = RESPONSES[e().response]
                     return (
@@ -236,7 +296,8 @@ export function EventPopover(props: {
                     )
                   })()}
                 </Show>
-                <Show when={e().free}>
+                {/* A task is always shown as free. */}
+                <Show when={e().free && e().kind !== 'task'}>
                   <Fact icon={<InfoIcon class="size-4 shrink-0" aria-hidden="true" />}>
                     {m.meeting_shown_free()}
                   </Fact>
@@ -260,33 +321,101 @@ export function EventPopover(props: {
               <Show when={note()}>
                 <p class="text-muted-foreground text-sm">{note()}</p>
               </Show>
-              <Show when={loggable()}>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                  {/* A meeting that ends early is logged up to now. */}
-                  <Show when={underWay() && !e().allDay}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const now = Date.now()
-                        props.onLog(
-                          pending().map((item) => ({ ...item, stoppedAt: now })),
-                          projectId() || null,
-                        )
-                      }}
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <Show
+                  when={hidden()}
+                  fallback={
+                    <Show
+                      when={e().seriesKey}
+                      fallback={
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          class="text-muted-foreground -ml-2"
+                          aria-label={
+                            isMeeting() ? m.meeting_hide_meeting() : m.meeting_hide_event()
+                          }
+                          onClick={() => hide('event')}
+                        >
+                          <EyeOffIcon aria-hidden="true" />
+                          {m.meeting_hide()}
+                        </Button>
+                      }
                     >
-                      {m.meeting_log_until_now()}
+                      <DropdownMenu placement="bottom-start">
+                        <DropdownMenuTrigger
+                          as={Button<'button'>}
+                          variant="ghost"
+                          size="sm"
+                          class="text-muted-foreground -ml-2"
+                          aria-label={m.meeting_hide_menu()}
+                        >
+                          <EyeOffIcon aria-hidden="true" />
+                          {m.meeting_hide()}
+                          <ChevronDownIcon class="size-3.5! opacity-60" aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          aria-label={m.meeting_hide()}
+                          onCloseAutoFocus={(event: Event) => hid && event.preventDefault()}
+                        >
+                          <DropdownMenuItem onSelect={() => hide('event')}>
+                            {m.meeting_hide_this()}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => hide('series')}>
+                            {m.meeting_hide_series()}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Show>
+                  }
+                >
+                  {(as) => (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="text-muted-foreground -ml-2"
+                      aria-label={
+                        as() === 'series'
+                          ? m.meeting_show_series_again()
+                          : isMeeting()
+                            ? m.meeting_show_meeting_again()
+                            : m.meeting_show_event_again()
+                      }
+                      onClick={() => props.onShow(e())}
+                    >
+                      <EyeIcon aria-hidden="true" />
+                      {m.meeting_show_again()}
                     </Button>
-                  </Show>
-                  <Button
-                    size="sm"
-                    data-event-log
-                    onClick={() => props.onLog(pending(), projectId() || null)}
-                  >
-                    {logLabel()}
-                  </Button>
-                </div>
-              </Show>
+                  )}
+                </Show>
+                <Show when={loggable()}>
+                  <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                    {/* A meeting that ends early is logged up to now. */}
+                    <Show when={underWay() && !e().allDay}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const now = Date.now()
+                          props.onLog(
+                            pending().map((item) => ({ ...item, stoppedAt: now })),
+                            projectId() || null,
+                          )
+                        }}
+                      >
+                        {m.meeting_log_until_now()}
+                      </Button>
+                    </Show>
+                    <Button
+                      size="sm"
+                      data-event-log
+                      onClick={() => props.onLog(pending(), projectId() || null)}
+                    >
+                      {logLabel()}
+                    </Button>
+                  </div>
+                </Show>
+              </div>
             </div>
           )}
         </Show>
