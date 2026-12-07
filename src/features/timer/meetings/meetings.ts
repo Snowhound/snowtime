@@ -1,6 +1,6 @@
 // The rules for showing and logging calendar events (task 097.02, prototypes/calendar-events.html):
 // which are logged already, which start checked in Log meetings, and the entries an all-day
-// event logs as.
+// event logs as. An event the user hid isn't listed or auto-tracked.
 import { type IsoDate, type Range, addDays, atLocalTime, localDate } from '~/lib/calendar'
 import { type Region, isWorkingDay } from '~/lib/holidays/holidays'
 import { detectTicket } from '~/lib/tickets'
@@ -9,6 +9,7 @@ import {
   type CalendarEvent,
   type CalendarEvents,
   type CalendarLog,
+  hiddenAs,
 } from '~/server/calendar/calendar.schemas'
 
 // An all-day event logs as a day of this length from this time; the user moves it after.
@@ -74,6 +75,7 @@ export function timedLog(event: CalendarEvent): Loggable {
 // Why auto-track would leave an event out, or null when it logs it. Log meetings starts the
 // others checked once they have started. Unanswered invitations count.
 export type SkipReason =
+  | 'hidden'
   | 'all_day'
   | 'working_location'
   | 'out_of_office'
@@ -81,7 +83,9 @@ export type SkipReason =
   | 'declined'
   | 'free'
 
-export function skipReason(event: CalendarEvent): SkipReason | null {
+// `hidden` holds the keys the user hid (hiddenAs).
+export function skipReason(event: CalendarEvent, hidden: ReadonlySet<string>): SkipReason | null {
+  if (hiddenAs(event, hidden)) return 'hidden'
   if (event.kind === 'working_location') return 'working_location'
   if (event.allDay) return 'all_day'
   if (event.kind === 'out_of_office') return 'out_of_office'
@@ -91,20 +95,28 @@ export function skipReason(event: CalendarEvent): SkipReason | null {
   return null
 }
 
-export function startsChecked(item: Loggable, state: LogState, now: number) {
-  return !item.event.allDay && item.startedAt <= now && !skipReason(item.event) && state === null
+export function startsChecked(
+  item: Loggable,
+  state: LogState,
+  hidden: ReadonlySet<string>,
+  now: number,
+) {
+  return (
+    !item.event.allDay && item.startedAt <= now && !skipReason(item.event, hidden) && state === null
+  )
 }
 
 // The entries a range of Log meetings lists: each timed event that starts in it, and each day
-// of an all-day event in it. Working locations aren't listed.
+// of an all-day event in it. Working locations and the events the user hid aren't listed.
 export function loggablesIn(
   events: readonly CalendarEvent[],
+  hidden: ReadonlySet<string>,
   range: Range,
   zone: string,
   region: Region,
 ): Loggable[] {
   return events
-    .filter((e) => e.kind !== 'working_location')
+    .filter((e) => e.kind !== 'working_location' && !hiddenAs(e, hidden))
     .flatMap((e) =>
       e.allDay
         ? dayLogs(e, zone, region).filter(

@@ -58,6 +58,7 @@ describe('LogDialog', () => {
         }),
       ],
       logs: [],
+      hidden: [],
       connections: [],
     })
     renderDialog()
@@ -77,9 +78,34 @@ describe('LogDialog', () => {
     expect(day).not.toBeChecked()
   })
 
+  test('leaves out the meetings the user hid, one by its key and a series by its own', async () => {
+    const lunch = meeting('Lunch', '2026-11-03T10:00:00Z', '2026-11-03T11:00:00Z', {
+      seriesKey: 'google:anna@snowhound.eu:lunch',
+    })
+    const townHall = meeting('Town hall', '2026-11-03T12:00:00Z', '2026-11-03T13:00:00Z')
+    const standup = meeting('Standup', '2026-11-03T07:30:00Z', '2026-11-03T07:45:00Z', {
+      seriesKey: 'google:anna@snowhound.eu:standup',
+    })
+    api.listCalendarEvents.mockResolvedValue({
+      events: [standup, lunch, townHall],
+      logs: [],
+      hidden: ['google:anna@snowhound.eu:lunch', townHall.key],
+      connections: [],
+    })
+    renderDialog()
+    expect(await screen.findByRole('checkbox', { name: /Standup/ })).toBeChecked()
+    expect(screen.queryByText('Lunch')).toBeNull()
+    expect(screen.queryByText('Town hall')).toBeNull()
+  })
+
   test('a day with every meeting logged has no checkbox', async () => {
     const standup = meeting('Standup', '2026-11-03T07:30:00Z', '2026-11-03T07:45:00Z')
-    api.listCalendarEvents.mockResolvedValue({ events: [standup], logs: [], connections: [] })
+    api.listCalendarEvents.mockResolvedValue({
+      events: [standup],
+      logs: [],
+      hidden: [],
+      connections: [],
+    })
     renderDialog(new Set([standup.key]))
     expect(await screen.findByText('Standup')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).toBeNull()

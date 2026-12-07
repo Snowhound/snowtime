@@ -5,7 +5,13 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { v7 as uuidv7 } from 'uuid'
 import type { Database } from '~/db'
-import { calendarConnection, calendarSource, timeEntry, userSettings } from '~/db/schema'
+import {
+  calendarConnection,
+  calendarHiddenEvent,
+  calendarSource,
+  timeEntry,
+  userSettings,
+} from '~/db/schema'
 import { env, appUrl } from '~/env'
 import { addDays, localDate } from '~/lib/calendar'
 import { AppError } from '../errors'
@@ -14,6 +20,7 @@ import {
   allDayKey,
   type CalendarConnection,
   type CalendarEvent,
+  type CalendarEventKeyInput,
   type CalendarEvents,
   type CalendarProvider,
   type Calendars,
@@ -411,20 +418,62 @@ export async function listCalendarEvents(
     .flatMap((s) => s.events)
     .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
   const keys = [...new Set(events.flatMap((e) => logKeys(e, timeZone)))]
-  const logs = keys.length
-    ? await db
-        .select({
-          calendarEvent: timeEntry.calendarEvent,
-          entryId: timeEntry.id,
-          organizationId: timeEntry.organizationId,
-          deleted: timeEntry.sysDeleted,
-        })
-        .from(timeEntry)
-        .where(and(eq(timeEntry.userId, scope.userId), inArray(timeEntry.calendarEvent, keys)))
-    : []
+  const [logs, hidden] = await Promise.all([
+    keys.length
+      ? db
+          .select({
+            calendarEvent: timeEntry.calendarEvent,
+            entryId: timeEntry.id,
+            organizationId: timeEntry.organizationId,
+            deleted: timeEntry.sysDeleted,
+          })
+          .from(timeEntry)
+          .where(and(eq(timeEntry.userId, scope.userId), inArray(timeEntry.calendarEvent, keys)))
+      : [],
+    hiddenKeys(db, scope.userId, events),
+  ])
   return {
     events,
     logs: logs.map((l) => ({ ...l, calendarEvent: l.calendarEvent! })),
+    hidden,
     connections: statuses.map(({ id, status }) => ({ id, status })),
   }
+}
+
+// The keys the user hid among the events' own and their series'.
+async function hiddenKeys(db: Database, userId: string, events: readonly CalendarEvent[]) {
+  const keys = [...new Set(events.flatMap((e) => (e.seriesKey ? [e.key, e.seriesKey] : [e.key])))]
+  if (!keys.length) return []
+  const rows = await db
+    .select({ key: calendarHiddenEvent.eventKey })
+    .from(calendarHiddenEvent)
+    .where(and(eq(calendarHiddenEvent.userId, userId), inArray(calendarHiddenEvent.eventKey, keys)))
+  return rows.map((r) => r.key)
+}
+
+// Hides an event, or with a series key every meeting of the series, in every organization. The
+// key needn't belong to a calendar the user shows: it stores no event, only what the user did.
+// Hiding a hidden key again changes nothing.
+export async function hideCalendarEvent(
+  db: Database,
+  userId: string,
+  input: CalendarEventKeyInput,
+) {
+  await db
+    .insert(calendarHiddenEvent)
+    .values({ id: uuidv7(), userId, eventKey: input.key })
+    .onConflictDoNothing()
+  return { key: input.key, hidden: true }
+}
+
+// Shows a hidden key again. A key that isn't hidden changes nothing.
+export async function showCalendarEvent(
+  db: Database,
+  userId: string,
+  input: CalendarEventKeyInput,
+) {
+  await db
+    .delete(calendarHiddenEvent)
+    .where(and(eq(calendarHiddenEvent.userId, userId), eq(calendarHiddenEvent.eventKey, input.key)))
+  return { key: input.key, hidden: false }
 }

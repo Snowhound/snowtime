@@ -51,6 +51,8 @@ const companyPredicates: Record<string, string> = {
   // sealed with the source's BETTER_AUTH_SECRET; the user connects again.
   calendar_connection: '0',
   calendar_source: '0',
+  // What a user hid holds no tokens and names no organization, so it comes along.
+  calendar_hidden_event: 'user_id IN (SELECT id FROM company_users)',
   __drizzle_migrations: '1',
 }
 

@@ -51,7 +51,7 @@ import type { EntryPatch } from './entry-fields'
 import { EmptyState, EntryList, type ListMeetings } from './entry-list'
 import { EntryPopover, type EntryPopoverTarget, type EntryPopoverValues } from './entry-popover'
 import { EntryTable } from './entry-table'
-import { EventPopover, type EventTarget } from './meetings/event-popover'
+import { EventPopover, type EventTarget, type HideScope } from './meetings/event-popover'
 import type { LogChoice } from './meetings/log-dialog'
 import { createMeetingState } from './meetings/meeting-state'
 import { skipReason, suggestProject, timedLog, workOf } from './meetings/meetings'
@@ -102,6 +102,13 @@ function EarlierInReports() {
         </>
       )}
     </For>
+  )
+}
+
+// The Undo on the row of a meeting just hidden.
+function undoOnRow(event: CalendarEvent) {
+  return document.querySelector<HTMLElement>(
+    `[data-meeting="${CSS.escape(event.key)}"] [data-undo]`,
   )
 }
 
@@ -232,17 +239,29 @@ export function TimerView(props: {
   function listsMeetings() {
     return !calendar() && layout() !== 'table' && meetingState.connected()
   }
+  // Undo where the user acted, until the next change: on the rows of the entries a meeting's
+  // row or popover logged, or on the row of the meeting just hidden, which keeps its place.
+  const [rowUndo, setRowUndo] = createSignal<{
+    ids: ReadonlySet<string>
+    hid?: { event: CalendarEvent; scope: HideScope }
+    run: () => void
+  } | null>(null)
   const unlogged = createMemo(() => {
     const byDay = new Map<string, CalendarEvent[]>()
     if (!listsMeetings()) return byDay
-    for (const event of meetingState.shownEvents()) {
-      if (skipReason(event) || event.startedAt.getTime() > now()) continue
-      // A meeting whose entry was deleted shows again, as the calendar does, to log anew.
-      const state = meetingState.stateOf(event.key)
-      if (state === 'here' || state === 'elsewhere') continue
+    function add(event: CalendarEvent) {
       const date = localDate(event.startedAt.getTime(), zone())
       byDay.set(date, [...(byDay.get(date) ?? []), event])
     }
+    for (const event of meetingState.shownEvents()) {
+      if (skipReason(event, meetingState.hidden()) || event.startedAt.getTime() > now()) continue
+      // A meeting whose entry was deleted shows again, as the calendar does, to log anew.
+      const state = meetingState.stateOf(event.key)
+      if (state === 'here' || state === 'elsewhere') continue
+      add(event)
+    }
+    const hid = rowUndo()?.hid?.event
+    if (hid && meetingState.hiddenAsOf(hid)) add(hid)
     return byDay
   })
   // Days with an unlogged meeting and no entries show too, with no time.
@@ -392,8 +411,6 @@ export function TimerView(props: {
       hourCycle: cycle,
     })
   }
-  // A meeting logged from its row or popover: its entries' rows show Undo until the next change.
-  const [rowUndo, setRowUndo] = createSignal<{ ids: Set<string>; run: () => void } | null>(null)
   // Meetings logged together in one createEntries, each with its title, project, and key, so
   // one Undo on the entries' rows takes them back.
   function logMeetings(choices: readonly LogChoice[]) {
@@ -434,6 +451,35 @@ export function TimerView(props: {
     return suggestProject(event, stopped(), projects.data ?? [])
   }
   const [eventTarget, setEventTarget] = createSignal<EventTarget | null>(null)
+  // Hides a meeting, or every meeting of its series; its row keeps its place with Undo.
+  function hideMeeting(event: CalendarEvent, scope: HideScope, focusUndo: boolean) {
+    setEventTarget(null)
+    setError(null)
+    const key = scope === 'series' && event.seriesKey ? event.seriesKey : event.key
+    meetingState.hide(key, {
+      onError: (e) => {
+        setRowUndo(null)
+        showError(e)
+      },
+    })
+    setRowUndo({
+      ids: new Set(),
+      hid: { event, scope },
+      run: () => {
+        setRowUndo(null)
+        meetingState.show(key, options)
+      },
+    })
+    // The button the user pressed has gone with the row it was on.
+    if (focusUndo) requestAnimationFrame(() => undoOnRow(event)?.focus())
+  }
+  // The list leaves hidden events out, so the row shows nothing of this.
+  function showMeeting(event: CalendarEvent) {
+    setEventTarget(null)
+    setError(null)
+    const series = meetingState.hiddenAsOf(event) === 'series' && event.seriesKey
+    meetingState.show(series || event.key, options)
+  }
   const listMeetings: ListMeetings = {
     on: (date) => unlogged().get(date) ?? [],
     formatTime,
@@ -447,6 +493,12 @@ export function TimerView(props: {
       if (untilNow) item.stoppedAt = Date.now()
       logMeetings([{ item, projectId: suggest(event) }])
     },
+    hid: (event) => {
+      const hid = rowUndo()?.hid
+      return hid?.event.key === event.key ? hid.scope : null
+    },
+    onHide: (event, scope) => hideMeeting(event, scope, true),
+    onUndoHide: () => rowUndo()?.run(),
   }
 
   const listProps = {
@@ -723,6 +775,13 @@ export function TimerView(props: {
         onLog={(items, projectId) => {
           setEventTarget(null)
           logMeetings(items.map((item) => ({ item, projectId })))
+        }}
+        hiddenAs={meetingState.hiddenAsOf}
+        onHide={(event, scope) => hideMeeting(event, scope, false)}
+        onShow={showMeeting}
+        focusAfterHide={() => {
+          const event = rowUndo()?.hid?.event
+          return event && undoOnRow(event)
         }}
         onClose={() => setEventTarget(null)}
       />

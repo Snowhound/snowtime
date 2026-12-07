@@ -93,7 +93,7 @@ disconnecting and reconnecting a calendar keeps what was logged and deleted.
 
 ### Data model
 
-Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds the first two tables and the entry column, subtask 03 the rules.
+Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds the first two tables and the entry column, subtask 03 the rules, subtask 06 the hidden keys.
 
 | Table or column             | Holds                                                                                                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,6 +101,7 @@ Follows `docs/architecture/data.md` and `docs/migrations.md`. Subtask 02 adds th
 | `calendar_source`           | A calendar of a connection: its provider id, name, and color; `shown`; `auto_track_organization_id` (null when off) and `auto_track_since`. One column for the organization is what keeps a calendar auto-tracking into one organization.                                                                 |
 | `calendar_series_rule`      | Per organization and user, a series key, its `project_id`, whether auto-track logs it, and the series' last seen title for listing in Settings.                                                                                                                                                           |
 | `time_entry.calendar_event` | The key of the event the entry was logged from, or null; for an all-day event logged as a day, the event's key plus `:<date>`. A partial unique index on (`user_id`, `calendar_event`) where it isn't null covers deleted rows too, so a meeting is logged once per user and a deleted one stays deleted. |
+| `calendar_hidden_event`     | Per user, a key the user hid: an occurrence's, or a series' for every meeting of it, those to come too. Unique per user and key; deleted when the user shows it again. Stores no event.                                                                                                                   |
 
 Disconnecting deletes the connection, its tokens, and its sources physically and revokes
 the token at the provider. Entries keep their `calendar_event`, which references no table.

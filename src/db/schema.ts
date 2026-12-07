@@ -582,3 +582,18 @@ export const calendarSource = sqliteTable(
     ),
   ],
 )
+
+// A key the user hid: an occurrence's, or a series' for its every meeting. Showing it again
+// deletes the row.
+export const calendarHiddenEvent = sqliteTable(
+  'calendar_hidden_event',
+  {
+    id: text().primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    eventKey: text('event_key').notNull(),
+    ...createdAudit(),
+  },
+  (t) => [uniqueIndex('calendar_hidden_event_user_id_event_key_unique').on(t.userId, t.eventKey)],
+)

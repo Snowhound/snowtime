@@ -32,6 +32,8 @@ const fn = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   getCalendars: vi.fn(),
   listCalendarEvents: vi.fn(),
+  hideCalendarEvent: vi.fn(),
+  showCalendarEvent: vi.fn(),
 }))
 vi.mock('~/lib/api/auth', () => fn)
 vi.mock('~/lib/api/calendar', () => fn)
@@ -1395,14 +1397,21 @@ describe('ticket keys', () => {
 describe('meetings in the list', () => {
   const sourceId = newId()
   const connectionId = newId()
-  // The server's calendar: its events, and the keys of entries the user deleted.
+  // The server's calendar: its events, the keys of entries the user deleted, and the keys the
+  // user hid.
   let events: CalendarEvent[]
   let deletedKeys: string[]
+  let hiddenKeys: string[]
 
-  function meeting(title: string, startedAt: number, stoppedAt: number): CalendarEvent {
+  function meeting(
+    title: string,
+    startedAt: number,
+    stoppedAt: number,
+    seriesKey: string | null = null,
+  ): CalendarEvent {
     return {
-      key: `google:anna@snowhound.eu:${title.replaceAll(' ', '-')}`,
-      seriesKey: null,
+      key: `google:anna@snowhound.eu:${title.replaceAll(' ', '-')}-${startedAt}`,
+      seriesKey,
       sourceId,
       title,
       startedAt: new Date(startedAt),
@@ -1426,6 +1435,7 @@ describe('meetings in the list', () => {
   beforeEach(() => {
     events = []
     deletedKeys = []
+    hiddenKeys = []
     fn.getCalendars.mockResolvedValue({
       available: true,
       connections: [
@@ -1454,8 +1464,17 @@ describe('meetings in the list', () => {
           deleted: true,
         })),
       ],
+      hidden: hiddenKeys.filter((k) => events.some((e) => e.key === k || e.seriesKey === k)),
       connections: [{ id: connectionId, status: 'connected' }],
     }))
+    fn.hideCalendarEvent.mockImplementation(async ({ key }) => {
+      if (!hiddenKeys.includes(key)) hiddenKeys.push(key)
+      return { key, hidden: true }
+    })
+    fn.showCalendarEvent.mockImplementation(async ({ key }) => {
+      hiddenKeys = hiddenKeys.filter((k) => k !== key)
+      return { key, hidden: false }
+    })
     fn.createEntries.mockImplementation(async ({ entries, ...work }) => {
       const created = entries.map((each: Partial<Entry>) => ({
         organizationId,
@@ -1538,5 +1557,106 @@ describe('meetings in the list', () => {
     await clickInRow('Actions for Weekly sync')
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
     expect(await row('Weekly sync')).toBeInTheDocument()
+  })
+
+  test('Hide on a row hides that meeting; the row keeps its place with Undo, which shows it again', async () => {
+    const review = meeting('Design review', yesterday('13:00'), yesterday('13:30'))
+    events = [review]
+    renderView()
+    await row('Design review')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide “Design review”' }))
+    expect(fn.hideCalendarEvent).toHaveBeenCalledWith({ key: review.key })
+    expect(await screen.findByText('Hid “Design review”.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Meeting, not logged/ })).toBeNull()
+    // A one-off has no series to offer.
+    expect(screen.queryByRole('button', { name: 'Hide every meeting in the series' })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: review.key })
+    expect(await row('Design review')).toBeInTheDocument()
+    expect(screen.queryByText('Hid “Design review”.')).toBeNull()
+  })
+
+  test("a series meeting's row offers to hide every meeting in the series", async () => {
+    const series = 'google:anna@snowhound.eu:standup'
+    const monday = meeting('Standup', yesterday('09:00'), yesterday('09:15'), series)
+    const tuesday = meeting('Standup', yesterday('11:00'), yesterday('11:15'), series)
+    events = [monday, tuesday]
+    renderView()
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Hide “Standup”' })).toHaveLength(2),
+    )
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Hide “Standup”' })[0])
+    expect(fn.hideCalendarEvent).toHaveBeenCalledWith({ key: tuesday.key })
+    expect(await screen.findByText('Hid “Standup”.')).toBeInTheDocument()
+    // The other meeting of the series still shows.
+    expect(screen.getAllByRole('button', { name: /^Meeting, not logged: Standup/ })).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide every meeting in the series' }))
+    expect(fn.hideCalendarEvent).toHaveBeenLastCalledWith({ key: series })
+    expect(await screen.findByText('Hid every meeting in “Standup”.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Meeting, not logged/ })).toBeNull()
+
+    // Undo takes back the series; the meeting hidden first stays hidden.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: series })
+    expect(await row('Standup')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Meeting, not logged: Standup/ })).toHaveLength(1)
+  })
+
+  test('the popover hides a series meeting by itself or with its series, with Undo in the status line', async () => {
+    server.settings = { ...defaultSettings(), timerView: 'calendar' }
+    const today = localDate(Date.now(), zone)
+    const series = 'google:anna@snowhound.eu:lunch'
+    const lunch = meeting(
+      'Lunch',
+      atLocalTime(today, '12:00', zone),
+      atLocalTime(today, '12:30', zone),
+      series,
+    )
+    const townHall = meeting(
+      'Town hall',
+      atLocalTime(today, '15:00', zone),
+      atLocalTime(today, '16:00', zone),
+    )
+    events = [lunch, townHall]
+    renderView()
+    function status() {
+      return screen.getAllByRole('status').at(-1)!
+    }
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Meeting, not logged: Town hall/ }),
+    )
+    const popover = await screen.findByRole('dialog', { name: 'Town hall' })
+    await userEvent.click(within(popover).getByRole('button', { name: 'Hide this meeting' }))
+    expect(fn.hideCalendarEvent).toHaveBeenCalledWith({ key: townHall.key })
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Meeting, not logged: Town hall/ })).toBeNull(),
+    )
+    expect(status()).toHaveTextContent(/^Hid “Town hall” on /)
+    await waitFor(() =>
+      expect(within(status()).getByRole('button', { name: 'Undo' })).toHaveFocus(),
+    )
+    await userEvent.click(within(status()).getByRole('button', { name: 'Undo' }))
+    expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: townHall.key })
+    expect(
+      await screen.findByRole('button', { name: /^Meeting, not logged: Town hall/ }),
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Meeting, not logged: Lunch/ }))
+    const lunchPopover = await screen.findByRole('dialog', { name: 'Lunch' })
+    await userEvent.click(within(lunchPopover).getByRole('button', { name: 'Hide…' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Every meeting in the series' }),
+    )
+    expect(fn.hideCalendarEvent).toHaveBeenLastCalledWith({ key: series })
+    expect(status()).toHaveTextContent('Hid every meeting in “Lunch”, those to come too.')
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Meeting, not logged: Lunch/ })).toBeNull(),
+    )
   })
 })

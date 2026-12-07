@@ -157,6 +157,10 @@ request, and its Docs tab, in the same change as this page.
 Every path with `:orgId` answers 403 `FORBIDDEN` when the user isn't a member of that
 organization. Their routes are marked `keys` in the domains' `*.routes.ts`.
 
+The app's other calls need its session. Among them are the calendar's, such as reading
+events and hiding one or showing it again, which the
+[calendar architecture](architecture/calendar.md) describes.
+
 ### Entries
 
 Entries share one shape in every answer. A running entry has `stoppedAt: null`.

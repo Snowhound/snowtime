@@ -53,7 +53,7 @@ export const groups: Group[] = [
     comment: [
       'A user connects calendar accounts; events are read from the provider and never stored.',
     ],
-    tables: ['calendar_connection', 'calendar_source'],
+    tables: ['calendar_connection', 'calendar_source', 'calendar_hidden_event'],
   },
 ]
 
@@ -304,6 +304,16 @@ export const tables: Record<string, TableNotes> = {
     },
     indexes: {
       calendar_source_connection_id_provider_calendar_id_unique: 'One row per calendar.',
+    },
+  },
+  calendar_hidden_event: {
+    note: 'An event key the user hid (subtask 097.06), in every organization. Stores no event. Deleted physically when the user shows it again; kept on disconnect, as entries keep their keys.',
+    columns: {
+      event_key:
+        'An occurrence key, such as google:<calendar>:<event>, or a series key, which hides its meetings to come too. References no table.',
+    },
+    indexes: {
+      calendar_hidden_event_user_id_event_key_unique: 'A key is hidden once per user.',
     },
   },
 }

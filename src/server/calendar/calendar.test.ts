@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from 'b
 import { eq } from 'drizzle-orm'
 import { v7 as uuidv7 } from 'uuid'
 import type { Database } from '~/db'
-import { calendarConnection, calendarSource, timeEntry } from '~/db/schema'
+import { calendarConnection, calendarHiddenEvent, calendarSource, timeEntry } from '~/db/schema'
 import { seedIds } from '~/db/seed'
 import { createEntries, createEntry, deleteEntry } from '../entries/entries.server'
 import { AppError } from '../errors'
@@ -30,8 +30,10 @@ const {
   disconnectCalendar,
   finishCalendarConnection,
   getCalendars,
+  hideCalendarEvent,
   listCalendarEvents,
   logKeys,
+  showCalendarEvent,
   updateCalendarSource,
 } = await import('./calendar.server')
 const { seal, unseal } = await import('./tokens.server')
@@ -325,6 +327,76 @@ describe('reading events', () => {
         deleted: false,
       },
     ])
+  })
+})
+
+describe('hiding events', () => {
+  const range = {
+    from: new Date(NOW.getTime() - 24 * HOUR),
+    to: new Date(NOW.getTime() + 24 * HOUR),
+  }
+  const lunch = 'google:max@example.com:lunch'
+  function hide(key: string, scope: Scope = member) {
+    return as(scope, () => hideCalendarEvent(db, scope.userId, { key }))
+  }
+  function show(key: string, scope: Scope = member) {
+    return as(scope, () => showCalendarEvent(db, scope.userId, { key }))
+  }
+  async function hidden(scope: Scope = member) {
+    const answer = await as(scope, () => listCalendarEvents(db, scope, range))
+    return answer.hidden.toSorted()
+  }
+
+  beforeEach(async () => {
+    await db.delete(calendarHiddenEvent)
+    await connect()
+    fake.events.set('max@example.com', [
+      event('town-hall', 5),
+      event('lunch-mon', 4, { seriesKey: lunch }),
+      event('lunch-tue', -20, { seriesKey: lunch }),
+      event('standup', 3, { seriesKey: 'google:max@example.com:standup' }),
+    ])
+  })
+
+  test('an occurrence hides by its key, and the answer keeps the event for the client', async () => {
+    const townHall = event('town-hall', 5).key
+    expect(await hide(townHall)).toEqual({ key: townHall, hidden: true })
+    const answer = await as(member, () => listCalendarEvents(db, member, range))
+    expect(answer.hidden).toEqual([townHall])
+    expect(answer.events.map((e) => e.title)).toContain('town-hall')
+  })
+
+  test('a series hides by its key, which answers for every meeting of it, those to come too', async () => {
+    await hide(lunch)
+    expect(await hidden()).toEqual([lunch])
+  })
+
+  test('answers only the keys of the read events and their series', async () => {
+    await hide('google:max@example.com:elsewhere')
+    await hide(event('standup', 3).key)
+    expect(await hidden()).toEqual([event('standup', 3).key])
+  })
+
+  test('showing again, as Undo does, deletes the key; both calls change nothing twice', async () => {
+    await hide(lunch)
+    await hide(lunch)
+    expect(await db.select().from(calendarHiddenEvent)).toHaveLength(1)
+    expect(await show(lunch)).toEqual({ key: lunch, hidden: false })
+    expect(await show(lunch)).toEqual({ key: lunch, hidden: false })
+    expect(await hidden()).toEqual([])
+  })
+
+  test('hiding is per user, in every organization, and outlives the connection', async () => {
+    await hide(lunch)
+    expect(await hidden(memberInHarbor)).toEqual([lunch])
+    const lead = await scopeOf(db, U.lead, O.northwind)
+    await as(lead, () => connect(lead))
+    expect(await hidden(lead)).toEqual([])
+
+    const [connection] = (await getCalendars(db, U.member)).connections
+    await as(member, () => disconnectCalendar(db, U.member, { id: connection.id }))
+    await connect()
+    expect(await hidden()).toEqual([lunch])
   })
 })
 

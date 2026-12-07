@@ -4,7 +4,8 @@ A user connects a Google account, picks which of its calendars to show, and logs
 events as time entries (task 097). The product decisions, the provider-neutral design, the
 data model, and why calendar access is its own connection are in the
 [task README](../../tasks/097-calendar-integration/README.md#decisions). This page records
-how the connection and logging work (subtask 02, 2026-11-03).
+how the connection and logging work (subtask 02, 2026-11-03), and hiding events (subtask
+06, 2026-12-07).
 
 ## Connecting
 
@@ -42,8 +43,9 @@ answer is `503 calendar_provider_unavailable`, and the connection stays as it is
 ## Reading events
 
 `listCalendarEvents` is a `POST` marked `reads`, for a range of at most 93 days. It answers
-the shown calendars' events, each connection's status, and `logs`: the user's entries in
-any organization, deleted ones included, that carry one of the events' keys. The browser
+the shown calendars' events, each connection's status, `logs`: the user's entries in any
+organization, deleted ones included, that carry one of the events' keys, and `hidden`: the
+keys the user hid among the events' own and their series' (see "Hiding"). The browser
 caches the answer per organization and range for a minute (`calendarEventsQuery`) and
 reads it again after a log or an Undo.
 
@@ -77,3 +79,34 @@ key is the event's key plus `:<date>`, so each day is logged once.
 
 Google keeps a day off as an out-of-office event from midnight to midnight, not as an
 all-day event, so the calendar labels such a span "All day" rather than "00:00–00:00".
+
+## Hiding
+
+A user hides an event they won't log, or every meeting of its series, so the Timer page
+stops showing it (design: `prototypes/calendar-hiding.html`). `calendar_hidden_event` holds
+one row per hidden key and user: the key of an occurrence, or of a series, as the adapter
+builds it. A series key hides the series' meetings to come too. Like
+`time_entry.calendar_event`, a row records what the user did and stores no event, so events
+are still read, not stored. Hiding is per user, not per organization, because a hidden event
+is time the user won't log anywhere. Disconnecting keeps the rows, as entries keep their
+keys.
+
+- `hideCalendarEvent` (`POST /calendar/events/hide`) and `showCalendarEvent`
+  (`POST /calendar/events/show`) each take one key and change nothing when the key is
+  already in that state. They are user routes, like connecting, and app-only. The key isn't
+  checked against the user's calendars: it names no one else's data.
+- `listCalendarEvents` keeps hidden events in its answer and lists their keys in `hidden`.
+  The client decides what to draw (`hiddenAs` in `calendar.schemas.ts` tells a key hidden
+  as itself from one hidden with its series), so a view that shows hidden events (subtask
+  07's Hidden events) needs no second read.
+- A hidden event isn't drawn in the week calendar or the list and isn't listed in Log
+  meetings. `skipReason` gives it the `hidden` reason, so auto-track (subtask 04) leaves it
+  out. Logging it by hand from its popover still works where it shows.
+- The popover's Hide hides a one-off at once; for a series it asks for **This meeting** or
+  **Every meeting in the series**. A hidden event's popover says so and offers **Show
+  again**. In the list, a meeting's row has a Hide icon button after Log, and the hidden
+  meeting's row keeps its place as "Hid “title”." with Undo, and for one meeting of a series
+  **Hide every meeting in the series**, until the next change. Undo sits where the user
+  acted, as logging's does: the calendar's status line, or the list's row.
+- Hiding and showing update every cached read of events at once, in each organization, and
+  read the events again after.

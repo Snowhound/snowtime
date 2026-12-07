@@ -1,8 +1,8 @@
 // Log meetings (prototypes/calendar-events.html): a range's meetings, the calendar's week by
 // default, each with a checkbox and the project it logs to. A meeting starts checked once it has
 // started and auto-track would log it; an all-day event is listed per day, unchecked, to log as a
-// day. A day's heading checks or unchecks all its meetings not yet logged. One save is one
-// createEntries, at most MAX_BATCH_ENTRIES, with one Undo.
+// day. Events the user hid aren't listed. A day's heading checks or unchecks all its meetings
+// not yet logged. One save is one createEntries, at most MAX_BATCH_ENTRIES, with one Undo.
 import CheckIcon from 'lucide-solid/icons/check'
 import LoaderCircleIcon from 'lucide-solid/icons/loader-circle'
 import { For, Show, createMemo, createSignal } from 'solid-js'
@@ -66,6 +66,7 @@ const PRESET_LABELS = {
 }
 
 const SKIPS: Record<SkipReason, () => string> = {
+  hidden: m.log_skip_hidden,
   all_day: m.meeting_all_day,
   working_location: m.meeting_working_location,
   out_of_office: m.meeting_out_of_office,
@@ -129,8 +130,11 @@ export function LogDialog(props: {
   function stateOf(key: string): LogState {
     return logState(key, props.entryKeys, events.data?.logs ?? [], props.organizationId)
   }
+  const hidden = createMemo(() => new Set(events.data?.hidden))
   const items = createMemo(() =>
-    valid() ? loggablesIn(events.data?.events ?? [], range(), props.zone, props.region) : [],
+    valid()
+      ? loggablesIn(events.data?.events ?? [], hidden(), range(), props.zone, props.region)
+      : [],
   )
   function selectable(item: Loggable) {
     const state = stateOf(item.key)
@@ -139,7 +143,7 @@ export function LogDialog(props: {
   function pick(item: Loggable) {
     return (
       picks[item.key] ?? {
-        checked: startsChecked(item, stateOf(item.key), props.now),
+        checked: startsChecked(item, stateOf(item.key), hidden(), props.now),
         projectId: props.suggest(item.event) ?? '',
       }
     )
@@ -175,7 +179,7 @@ export function LogDialog(props: {
     }
     if (item.startedAt > props.now) return m.log_not_started()
     if (state === 'deleted') return m.log_entry_deleted()
-    const reason = skipReason(item.event)
+    const reason = skipReason(item.event, hidden())
     return reason ? SKIPS[reason]() : ''
   }
 
