@@ -1584,6 +1584,32 @@ describe('meetings in the list', () => {
     expect(screen.queryByText('Hid “Design review”.')).toBeNull()
   })
 
+  test('Undo while Hide is still on its way shows the meeting again once both land', async () => {
+    const review = meeting('Design review', yesterday('13:00'), yesterday('13:30'))
+    events = [review]
+    // The server writes Hide only when its answer is let go, as a slow request would.
+    const hideLands = deferred<void>()
+    fn.hideCalendarEvent.mockImplementation(async ({ key }) => {
+      await hideLands.promise
+      if (!hiddenKeys.includes(key)) hiddenKeys.push(key)
+      return { key, hidden: true }
+    })
+    renderView()
+    await row('Design review')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide “Design review”' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    // Show again waits for Hide, so it can't reach the server first and remove nothing.
+    expect(fn.showCalendarEvent).not.toHaveBeenCalled()
+    const reads = fn.listCalendarEvents.mock.calls.length
+    hideLands.resolve()
+    await waitFor(() => expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: review.key }))
+    expect(hiddenKeys).toEqual([])
+    // Read again after both writes, the meeting shows.
+    await waitFor(() => expect(fn.listCalendarEvents.mock.calls.length).toBeGreaterThan(reads + 1))
+    expect(await row('Design review')).toBeInTheDocument()
+  })
+
   test("a series meeting's row offers to hide every meeting in the series", async () => {
     const series = 'google:anna@snowhound.eu:standup'
     const monday = meeting('Standup', yesterday('09:00'), yesterday('09:15'), series)

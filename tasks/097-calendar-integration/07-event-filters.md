@@ -58,6 +58,8 @@ describes them.
   auto-track isn't built.
 - The Hidden events hint counts what the user hid this week, as the API answers only the
   read range's hidden keys.
+- Also fixed: Undo right after Hide could send Show again before Hide reached the server,
+  leaving the event hidden; writes to one key now go out in order.
 
 Checked on 2026-12-07 in Chrome (Playwright) against the dev app as Mia Engineer with a
 fake calendar, at 1440 and 390 px, light and dark: each switch in the calendar and the

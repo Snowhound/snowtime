@@ -119,7 +119,10 @@ keys.
   **Hide every meeting in the series**, until the next change. Undo sits where the user
   acted, as logging's does: the calendar's status line, or the list's row.
 - Hiding and showing update every cached read of events at once, in each organization, and
-  read the events again after.
+  read the events again after. The writes to one key go out one after another
+  (`inOrder` in `src/features/timer/meetings/queries.ts`): Undo right after Hide would
+  otherwise send Show again while Hide is on its way, and if Show reached the database
+  first it would remove nothing, so the event would stay hidden.
 
 ## Filters
 
