@@ -20,6 +20,8 @@ provider-neutral, so Outlook or an iCal feed later adds an adapter and no schema
 | 03  | [A project per series](03-series-projects.md)                                  | 02         |
 | 04  | [Auto-track](04-auto-track.md)                                                 | 03         |
 | 05  | [Google verification](05-google-verification.md)                               | 02         |
+| 06  | [Hide events](06-hide-events.md)                                               | 02         |
+| 07  | [Event filters](07-event-filters.md)                                           | 06         |
 
 The prototype comes first and is approved before any build: the views matter more than the
 mechanics, and the build follows the approved design. Subtasks 02 to 04 each ship on their
