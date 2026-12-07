@@ -24,8 +24,9 @@ Workspace calendar passes a timed task as focus time, shown as free, without gue
   way.
 - **The button** names how many of the week's events it leaves out, "Events · 25 not shown",
   so a filter isn't forgotten.
-- **Log meetings** lists what the calendar shows and names what it leaves out: "Not listed,
-  as in your calendar: 3 hidden events."
+- **Log meetings** lists what the calendar shows and names what it leaves out: "Left out by
+  your Events settings: 3 hidden events." Reworded on 2026-12-07 from the prototype's "Not
+  listed, as in your calendar", which could read as Google Calendar.
 - Open: whether Google marks a task apart from focus time the user booked. Decided on
   2026-12-07 to build the four switches only, with no Tasks switch. Google's `eventType`
   values are `default`, `birthday`, `focusTime`, `fromGmail`, `outOfOffice`, and

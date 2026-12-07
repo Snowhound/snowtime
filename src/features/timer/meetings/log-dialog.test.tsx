@@ -108,9 +108,7 @@ describe('LogDialog', () => {
     expect(screen.queryByText('Lunch')).toBeNull()
     expect(screen.queryByText('Town hall')).toBeNull()
     expect(
-      screen.getByText(
-        'Not listed, as in your calendar: 2 hidden events. Change this under Events.',
-      ),
+      screen.getByText('Left out by your Events settings: 2 hidden events.'),
     ).toBeInTheDocument()
   })
 
@@ -146,8 +144,7 @@ describe('LogDialog', () => {
     expect(screen.queryByText('Vendor call')).toBeNull()
     expect(
       screen.getByText(
-        'Not listed, as in your calendar: 2 events without guests and 1 declined event. ' +
-          'Change this under Events.',
+        'Left out by your Events settings: 2 events without guests and 1 declined event.',
       ),
     ).toBeInTheDocument()
   })

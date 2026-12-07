@@ -641,7 +641,7 @@
   "log_skip_focus_time": "Focus time, not a meeting",
   "log_skip_hidden": "You hid it",
   "log_skip_without_guests": "No guests",
-  "log_not_listed": "Not listed, as in your calendar: {list}. Change this under Events.",
+  "log_not_listed": "Left out by your Events settings: {list}.",
   "log_not_listed_hidden": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

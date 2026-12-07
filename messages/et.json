@@ -641,7 +641,7 @@
   "log_skip_focus_time": "Fookusaeg, mitte koosolek",
   "log_skip_hidden": "Sa peitsid selle",
   "log_skip_without_guests": "Külalisi pole",
-  "log_not_listed": "Loendis pole, nagu su kalendris: {list}. Muuda seda menüüs Sündmused.",
+  "log_not_listed": "Sündmuste seadete järgi välja jäetud: {list}.",
   "log_not_listed_hidden": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
