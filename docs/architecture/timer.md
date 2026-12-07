@@ -10,7 +10,9 @@ the timer bar stays. Its code is in `src/features/timer/calendar/`, with the tim
 - Settings: `timer_view` (`list` or `calendar`, default `list`) is the header's List | Calendar
   switch, so the page opens the way the user left it. `calendar_weekend` (default off) is the
   toolbar's Weekend toggle; a week with weekend time shows the weekend anyway. Show summary
-  applies to the list only, so the View popover hides it in Calendar view.
+  applies to the list only, so the View popover hides it in Calendar view. In List view with a
+  calendar connected, the View popover also holds the calendar events switches ("Filters" in
+  [calendar.md](calendar.md)).
 - Data: the calendar loads each shown week with `listEntries`, from the week's first day to
   the next week's in the user's zone and week start, which is well within its 93-day limit.
   The route's loader loads the current week when the view is Calendar. The running entry

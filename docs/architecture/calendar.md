@@ -126,9 +126,9 @@ keys.
 
 ## Filters
 
-The Events popover, in the calendar's toolbar and the Timer page's header in the list,
-turns kinds of event off (design: `prototypes/calendar-hiding.html`). Its four switches are
-user settings in `user_settings`, saved at once like the View popover's:
+The Events popover in the calendar's toolbar turns kinds of event off (design:
+`prototypes/calendar-hiding.html`). Its four switches are user settings in `user_settings`,
+saved at once like the View popover's:
 
 | Setting               | Column                       | Default | Off leaves out                             |
 | --------------------- | ---------------------------- | ------- | ------------------------------------------ |
@@ -148,11 +148,16 @@ user settings in `user_settings`, saved at once like the View popover's:
 - Hidden events on draws hidden events faded and in italics, with an eye-off icon in place
   of their kind's, so their popover can show them again. The list leaves hidden events out
   either way, because its rows ask the user to log.
-- The button names how many events of the week the switches leave out, "Events · 25 not
-  shown", so a filter isn't forgotten: in the calendar, the shown week; in the list, this
-  week up to today, the part it shows. With Show calendar events off it counts every event.
-  Events already logged here don't count. Below 640 px in the calendar's toolbar, and in
-  the header with Compact buttons, the button shows only its icon and the count.
+- The list has no toolbar, and the Timer page's header keeps task 098's List | Calendar, Add
+  entry, and View settings. So in List view with a calendar connected, the View popover
+  holds the same switches under "Calendar events" (`EventFilterFields` in
+  `events-popover.tsx`); in Calendar view it leaves them to the toolbar's Events popover.
+- The Events button names how many events of the shown week the switches leave out,
+  "Events · 25 not shown", so a filter isn't forgotten. Below 640 px it shows only its icon
+  and the count. In the list, View settings counts this week up to today, the part the list
+  shows: a badge on its gear, and its name and tooltip "View settings, 25 events not shown",
+  with or without Compact buttons. With Show calendar events off the count is every event.
+  Events already logged here don't count.
 - Log meetings lists what the calendar would show, so the guests, declined, and hidden
   switches apply there too, and names what they leave out of its range: "Not listed, as in
   your calendar: 3 hidden events." Show calendar events doesn't apply, since the user opened

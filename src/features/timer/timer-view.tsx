@@ -52,7 +52,6 @@ import { EmptyState, EntryList, type ListMeetings } from './entry-list'
 import { EntryPopover, type EntryPopoverTarget, type EntryPopoverValues } from './entry-popover'
 import { EntryTable } from './entry-table'
 import { EventPopover, type EventTarget, type HideScope } from './meetings/event-popover'
-import { EventsPopover } from './meetings/events-popover'
 import type { LogChoice } from './meetings/log-dialog'
 import { createMeetingState } from './meetings/meeting-state'
 import { skipReason, suggestProject, timedLog, workOf } from './meetings/meetings'
@@ -276,7 +275,7 @@ export function TimerView(props: {
     if (!empty.length) return groups()
     return [...groups(), ...empty].sort((a, b) => b.date.localeCompare(a.date))
   })
-  // The Events button counts this week's events up to today, the part of it the list shows.
+  // View settings counts this week's events up to today, the part of it the list shows.
   function listWeek() {
     return { from: weekRange(today(), zone(), props.settings.weekStart).from, to: range().to }
   }
@@ -554,12 +553,12 @@ export function TimerView(props: {
     <div class={cn('mx-auto grid w-full gap-4', wide() ? 'max-w-[88rem]' : 'max-w-6xl')}>
       <div class="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <PageTitle title={m.nav_timer()} />
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <div class="flex items-center gap-2">
           {/* The view switch leads the actions, set apart from them. With Compact buttons,
               it and Add entry show only their icons, named by tooltips. */}
           <ToggleGroup
             variant="outline"
-            class="mr-2 max-sm:mr-0"
+            class="mr-2"
             aria-label={m.timer_view_as()}
             value={props.settings.timerView}
             onChange={(value) =>
@@ -616,19 +615,18 @@ export function TimerView(props: {
             </TooltipTrigger>
             <TooltipContent>{m.timer_add_entry()}</TooltipContent>
           </Tooltip>
-          {/* Where the row doesn't fit, these two wrap together under it. */}
-          <div class="flex items-center gap-2">
-            <Show when={listsMeetings()}>
-              <EventsPopover
-                settings={props.settings}
-                leftOut={meetingState.leftOutIn(listWeek())}
-                hidden={meetingState.hiddenIn(listWeek())}
-                header={{ compact: compactButtons() }}
-                onError={showError}
-              />
-            </Show>
-            <ViewPopover settings={props.settings} onError={showError} />
-          </div>
+          <ViewPopover
+            settings={props.settings}
+            events={
+              listsMeetings()
+                ? {
+                    leftOut: meetingState.leftOutIn(listWeek()),
+                    hidden: meetingState.hiddenIn(listWeek()),
+                  }
+                : undefined
+            }
+            onError={showError}
+          />
         </div>
       </div>
       {/* The header's width, with the timer beside the summary; or, with the Wide page

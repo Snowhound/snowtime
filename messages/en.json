@@ -464,6 +464,16 @@
   "timer_view": "View",
   "timer_view_layout": "Layout",
   "timer_view_all_settings": "All settings",
+  "timer_view_settings_events": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "View settings, {count} event not shown",
+        "countPlural=*": "View settings, {count} events not shown"
+      }
+    }
+  ],
   "timer_recent": "Continue recent",
   "timer_recent_empty": "Recent entries appear here.",
   "timer_summary": "Summary",

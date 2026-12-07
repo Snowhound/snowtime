@@ -199,9 +199,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Opens the View popover.
+// Opens the View popover, whose button's name may count the events the list leaves out.
 async function openView() {
-  await userEvent.click(screen.getByRole('button', { name: 'View settings' }))
+  await userEvent.click(screen.getByRole('button', { name: /^View settings/ }))
   return screen.findByRole('dialog', { name: 'View' })
 }
 
@@ -1778,7 +1778,7 @@ describe('meetings in the list', () => {
     })
   }
 
-  test('the Events button counts what the week leaves out, and its switches save at once', async () => {
+  test('in the list, View settings counts what the week leaves out, and its event switches save at once', async () => {
     saveSettings()
     const block = { ...meeting('Deep work', todayAt('00:10'), todayAt('00:40')), guests: false }
     const declined: CalendarEvent = {
@@ -1796,10 +1796,16 @@ describe('meetings in the list', () => {
     renderView()
 
     // Declined and hidden events are off by default.
-    const button = await screen.findByRole('button', { name: 'Events, 2 not shown' })
-    expect(button).toHaveTextContent('Events· 2 not shown')
-    await userEvent.click(button)
-    const popover = await screen.findByRole('dialog', { name: 'Calendar events' })
+    const button = await screen.findByRole('button', {
+      name: 'View settings, 2 events not shown',
+    })
+    expect(button).toHaveTextContent('2')
+    // The list's header has no Events button; the calendar's toolbar has it.
+    expect(screen.queryByRole('button', { name: /^Events/ })).toBeNull()
+    const popover = await openView()
+    expect(within(popover).getByText('Calendar events')).toHaveTextContent(
+      'Calendar events · 2 not shown',
+    )
     expect(
       within(popover).getByText(
         'This week you hid 1 meeting. Turn this on to see them faded and show them again.',
@@ -1809,16 +1815,22 @@ describe('meetings in the list', () => {
     // Out of office frames the day, so the guests switch keeps it.
     await userEvent.click(within(popover).getByRole('switch', { name: /Events without guests/ }))
     expect(fn.updateSettings).toHaveBeenCalledWith({ showEventsWithoutGuests: false })
-    expect(await screen.findByRole('button', { name: 'Events, 3 not shown' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'View settings, 3 events not shown' }),
+    ).toBeInTheDocument()
 
     await userEvent.click(within(popover).getByRole('switch', { name: 'Declined events' }))
     expect(fn.updateSettings).toHaveBeenCalledWith({ showDeclinedEvents: true })
-    expect(await screen.findByRole('button', { name: 'Events, 2 not shown' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'View settings, 2 events not shown' }),
+    ).toBeInTheDocument()
 
     // Off, it leaves out every event, and the other switches wait for it.
     await userEvent.click(within(popover).getByRole('switch', { name: 'Show calendar events' }))
     expect(fn.updateSettings).toHaveBeenCalledWith({ showCalendarEvents: false })
-    expect(await screen.findByRole('button', { name: 'Events, 5 not shown' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'View settings, 5 events not shown' }),
+    ).toBeInTheDocument()
     expect(within(popover).getByRole('switch', { name: 'Declined events' })).toBeDisabled()
   })
 
@@ -1835,8 +1847,7 @@ describe('meetings in the list', () => {
     // Hidden events shows them only in the calendar, to show again there.
     expect(screen.queryByRole('button', { name: /^Meeting, not logged: Town hall/ })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: /^Events/ }))
-    const popover = await screen.findByRole('dialog', { name: 'Calendar events' })
+    const popover = await openView()
     await userEvent.click(within(popover).getByRole('switch', { name: /Events without guests/ }))
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /^Meeting, not logged: Deep work/ })).toBeNull(),
@@ -1929,5 +1940,10 @@ describe('meetings in the list', () => {
     renderView()
     expect(await screen.findByRole('button', { name: 'Events, 4 not shown' })).toBeInTheDocument()
     expect(drawn('Standup')).toBeNull()
+    // View settings leaves the switches to the toolbar's Events popover here.
+    expect(screen.getByRole('button', { name: 'View settings' })).toBeInTheDocument()
+    expect(
+      within(await openView()).queryByRole('switch', { name: 'Show calendar events' }),
+    ).toBeNull()
   })
 })
