@@ -16,7 +16,7 @@ import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
 import type { RecentWork } from '~/server/entries/entries.schemas'
 import { DescriptionCombobox } from './description-combobox'
-import { type Work, changedFields, mergeWork, recentTickets } from './entries'
+import { type Work, canPick, changedFields, mergeWork, recentTickets } from './entries'
 import { createProjectFill } from './project-fill'
 import { ProjectSelect } from './project-select'
 import type { Entry, RunningTimer } from './queries'
@@ -87,13 +87,17 @@ export function TimerBar(props: {
   const [projectId, setProjectId] = createSignal('')
   // Whether the user picked a project for this timer, from starting it until it stops.
   const [picked, setPicked] = createSignal(false)
-  const work = createMemo(() => mergeWork(props.entries, props.recentWork))
+  const work = createMemo(() =>
+    mergeWork(props.entries, props.recentWork, (id) => canPick(props.projects, id)),
+  )
+  let fallback: string | null = null
   const fill = createProjectFill({
     project: projectId,
     setProject: setProjectId,
     picked,
+    fallback: () => fallback,
+    setFallback: (projectId) => (fallback = projectId),
     work,
-    projects: () => props.projects,
   })
   let input: HTMLInputElement | undefined
 
@@ -286,9 +290,11 @@ export function TimerBar(props: {
             projects={projects()}
             value={projectId()}
             disabled={!!props.elsewhere}
-            onChange={(value) => {
+            onPick={() => {
               setPicked(true)
               fill.keep()
+            }}
+            onChange={(value) => {
               setProjectId(value)
               rememberProject(value)
               if (props.running) props.onUpdate({ projectId: value || null })

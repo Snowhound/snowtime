@@ -868,6 +868,82 @@ describe('TimerView', () => {
       )
     })
 
+    test('confirming the shown project, No project or a remembered one, counts as a pick', async () => {
+      localStorage.setItem(`snowtime:timer-project:${userId}:${organizationId}`, '')
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+
+      await pickProject('No project')
+      await userEvent.type(description, 'Quarterly review{Enter}')
+      expect(fn.startTimer).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Quarterly review', projectId: null }),
+      )
+    })
+
+    test('confirming a remembered project keeps it', async () => {
+      localStorage.setItem(`snowtime:timer-project:${userId}:${organizationId}`, snowtime.id)
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+
+      await pickProject('Snowtime')
+      await userEvent.type(description, 'Hiring{Enter}')
+      expect(fn.startTimer).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Hiring', projectId: snowtime.id }),
+      )
+    })
+
+    test('loaded entries past 90 days are neither suggested nor fill, after Show earlier', async () => {
+      localStorage.setItem(`snowtime:timer-project:${userId}:${organizationId}`, '')
+      server.entries = [...server.entries, entry(100, '09:00', '10:00', 'Ancient audit')]
+      renderView()
+      await screen.findByDisplayValue('Ancient audit')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+
+      await userEvent.type(description, 'Ancient')
+      expect(within(timer()).queryByRole('listbox')).not.toBeInTheDocument()
+      await userEvent.type(description, ' audit')
+      expect(project()).toHaveTextContent('No project')
+    })
+
+    test('a kept Add entry draft keeps the project the fill replaced', async () => {
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const add = screen.getByRole('button', { name: 'Add entry' })
+      await userEvent.click(add)
+      let popover = await screen.findByRole('dialog', { name: 'Add entry' })
+      await userEvent.type(within(popover).getByLabelText('Description'), 'Quarterly review')
+      expect(within(popover).getByLabelText('Project')).toHaveTextContent('Snowtime')
+      await userEvent.keyboard('{Escape}')
+      if (screen.queryByRole('dialog')) await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      await userEvent.click(add)
+      popover = await screen.findByRole('dialog', { name: 'Add entry' })
+      const description = within(popover).getByLabelText('Description')
+      expect(description).toHaveValue('Quarterly review')
+      expect(within(popover).getByLabelText('Project')).toHaveTextContent('Snowtime')
+      await userEvent.type(description, ' notes')
+      expect(within(popover).getByLabelText('Project')).toHaveTextContent('No project')
+    })
+
+    test('Add entry counts confirming No project as a pick', async () => {
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      await userEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+      const popover = await screen.findByRole('dialog', { name: 'Add entry' })
+      await userEvent.click(within(popover).getByLabelText('Project'))
+      await userEvent.click(await screen.findByRole('option', { name: 'No project' }))
+      await userEvent.type(within(popover).getByLabelText('Description'), 'Quarterly review')
+      expect(within(popover).getByLabelText('Project')).toHaveTextContent('No project')
+    })
+
     test('Add entry fills the project unless one was picked in the popover', async () => {
       renderView()
       await screen.findByDisplayValue('Invoice export review')
