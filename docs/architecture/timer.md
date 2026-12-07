@@ -290,25 +290,28 @@ cover only 14 days (`RECENT_DAYS`) until "Show earlier entries" adds more.
   `src/features/timer/queries.ts`). The route's loader doesn't wait for it: until it
   arrives, the fields suggest the loaded entries. Starting a timer and creating, editing,
   or deleting entries mark it stale, so it is read again after the write.
-- **Merging.** `mergeWork` (`src/features/timer/entries.ts`) puts the loaded entries'
-  distinct work and the call's together, each work once, newest first. Where both have a
-  work, the loaded entries' copy counts, because they already show a write the call's
-  answer may not have. `suggestWork` keeps its rules on the merged list: it matches the
-  typed text in the ticket or description in any case, leaves out work whose project is
-  archived, deleted, or no longer visible (`canPick`) and the work already in the fields,
-  and shows eight.
-- **Filling the project.** When the typed description matches used work in full, trimmed
-  and in any case, the project becomes that work's latest project, or No project for work
-  without one (`matchProject`; `createProjectFill` in `project-fill.ts`). Work whose
-  project can't be picked doesn't fill. The fill never replaces a project the user picked
-  in this edit, No project included. The timer's remembered project and an edited entry's
-  saved project count as not picked. Typing on past the match puts back the project the
-  fill replaced.
+- **Merging.** `mergeWork` (`src/features/timer/entries.ts`) applies the call's rules to
+  the loaded entries and the call's answer together: the 90 days up to now, each work once,
+  only work whose project can be picked (`canPick`: none, or a listed project that isn't
+  archived), newest first, at most 200. The window holds for the loaded entries too, so
+  "Show earlier entries" doesn't widen what is suggested or filled. Where both have a work,
+  the loaded entries' copy counts, because they already show a write the call's answer may
+  not have. `suggestWork` matches the typed text in the ticket or description in any case,
+  leaves out the work already in the fields, and shows eight.
+- **Filling the project.** When the typed description matches merged work in full, trimmed
+  and in any case, the project becomes the newest such work's project, or No project for
+  work without one (`matchProject`; `createProjectFill` in `project-fill.ts`). The fill
+  never replaces a project the user picked in this edit, No project included. Selecting the
+  option the field already shows counts as a pick: `ProjectSelect` reports every selection
+  from its open list (`onPick`), not only a changed value. The timer's remembered project
+  and an edited entry's saved project count as not picked. Typing on past the match puts
+  back the project the fill replaced, unless the new text has a match of its own.
   - In the timer, an edit lasts until the timer stops, so a project picked before Start
     stays picked while it runs. The running timer saves a filled project with its
     description, on Enter or when the field is left.
-  - In the entry popover, an edit lasts while it is open; a new entry's kept draft
-    remembers whether its project was picked.
+  - In the entry popover, an edit lasts while it is open. A new entry's kept draft carries
+    whether its project was picked and the project the fill replaced, so typing on after
+    reopening it puts back the same project.
 - **Not offered** in the list's inline rows and the Wide table, which keep a plain
   `DescriptionField`: picking there would change an existing entry's project too. They
   get suggestions once someone asks for them. Subtask 097.03 is to suggest a meeting's

@@ -15,7 +15,11 @@ import {
   weekRange,
 } from '~/lib/calendar'
 import { m } from '~/paraglide/messages.js'
-import type { RecentWork } from '~/server/entries/entries.schemas'
+import {
+  MAX_RECENT_WORK,
+  RECENT_WORK_DAYS,
+  type RecentWork,
+} from '~/server/entries/entries.schemas'
 
 export interface EntryTimes {
   startedAt: Date
@@ -134,25 +138,6 @@ export function recentWork<T extends EntryTimes & Work>(entries: readonly T[], l
   return recent
 }
 
-// The description fields' work: the loaded entries' distinct work and listRecentWork's 90
-// days, each work once, newest first. Where both have a work, the loaded entries' copy
-// counts, since they hold changes the server's answer doesn't have yet.
-export function mergeWork(
-  entries: readonly (EntryTimes & Work)[],
-  recent: readonly RecentWork[],
-): RecentWork[] {
-  const loaded = recentWork(entries, Infinity).map((e) => ({
-    description: e.description,
-    ticket: e.ticket,
-    projectId: e.projectId,
-    lastUsedAt: e.startedAt,
-  }))
-  const seen = new Set(loaded.map(workKey))
-  const older = recent.filter((w) => !seen.has(workKey(w)))
-  // A stable sort, so the loaded work stays ahead on a tie.
-  return [...loaded, ...older].sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
-}
-
 // Whether work's project can be picked again: none, or one of the projects that isn't
 // archived. A deleted project, or one the user no longer sees, isn't among them.
 export function canPick(
@@ -164,39 +149,60 @@ export function canPick(
   return !!project && !project.archivedAt
 }
 
-// Recent work (mergeWork) whose ticket and description contain the typed text, for the
-// description fields' suggestions: newest first, leaving out the work already in the fields
-// and work whose project can't be picked any more.
-export function suggestWork(
-  work: readonly RecentWork[],
-  typed: Work,
+// The description fields' work, by listRecentWork's rules: the loaded entries' distinct work
+// and the call's, each work once, from the RECENT_WORK_DAYS days up to `now`, whose project
+// can be picked, newest first, at most MAX_RECENT_WORK. The loaded entries keep to the same
+// window, so "Show earlier entries" doesn't widen it. Where both have a work, the loaded
+// entries' copy counts, since they hold changes the call's answer doesn't have yet.
+export function mergeWork(
+  entries: readonly (EntryTimes & Work)[],
+  recent: readonly RecentWork[],
   pickable: (projectId: string | null) => boolean,
-  limit = 8,
-) {
+  now = Date.now(),
+): RecentWork[] {
+  const since = now - RECENT_WORK_DAYS * 86_400_000
+  const inWindow = entries.filter((e) => {
+    const start = e.startedAt.getTime()
+    return start > since && start <= now
+  })
+  const loaded = recentWork(inWindow, Infinity).map((e) => ({
+    description: e.description,
+    ticket: e.ticket,
+    projectId: e.projectId,
+    lastUsedAt: e.startedAt,
+  }))
+  const seen = new Set(loaded.map(workKey))
+  const older = recent.filter((w) => !seen.has(workKey(w)))
+  return (
+    [...loaded, ...older]
+      .filter((w) => pickable(w.projectId))
+      // A stable sort, so the loaded work stays ahead on a tie.
+      .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
+      .slice(0, MAX_RECENT_WORK)
+  )
+}
+
+// Work (mergeWork) whose ticket and description contain the typed text, for the description
+// fields' suggestions: newest first, leaving out the work already in the fields.
+export function suggestWork(work: readonly RecentWork[], typed: Work, limit = 8) {
   const text = typed.description.trim()
   const query = text.toLocaleLowerCase()
   return work
     .filter(
       (w) =>
-        pickable(w.projectId) &&
         `${w.ticket ?? ''} ${w.description}`.toLocaleLowerCase().includes(query) &&
         !(w.description === text && w.ticket === typed.ticket && w.projectId === typed.projectId),
     )
     .slice(0, limit)
 }
 
-// The project of the newest work whose description is the typed one, trimmed and with case
-// ignored, among work whose project can be picked: null for work without a project, and
-// undefined when nothing matches.
-export function matchProject(
-  work: readonly RecentWork[],
-  description: string,
-  pickable: (projectId: string | null) => boolean,
-) {
+// The project of the newest work (mergeWork) whose description is the typed one, trimmed
+// and with case ignored: null for work without a project, and undefined when nothing
+// matches.
+export function matchProject(work: readonly RecentWork[], description: string) {
   const typed = description.trim().toLocaleLowerCase()
   if (!typed) return undefined
-  return work.find((w) => pickable(w.projectId) && w.description.toLocaleLowerCase() === typed)
-    ?.projectId
+  return work.find((w) => w.description.toLocaleLowerCase() === typed)?.projectId
 }
 
 // A new entry's default start: the end of today's last stopped entry in the zone, so

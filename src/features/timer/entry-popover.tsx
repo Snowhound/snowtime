@@ -30,6 +30,7 @@ import { DescriptionCombobox } from './description-combobox'
 import { durationErrorMessage, formatDurationInput, parseDuration } from './duration-input'
 import {
   type EntryFormError,
+  canPick,
   lastEndToday,
   mergeWork,
   readEntryTimes,
@@ -80,8 +81,11 @@ interface FormValues {
   description: string
   ticket: string | null
   projectId: string
-  // Whether the user picked the project in this edit, which a typed description then keeps.
+  // Whether the user picked the project in this edit, which a typed description then keeps,
+  // and the project a filled one replaced, null while none was filled (project-fill.ts).
+  // A kept draft carries both.
   projectPicked: boolean
+  projectFallback: string | null
   date: IsoDate
   start: string
   end: string
@@ -291,6 +295,7 @@ function EntryForm(props: {
       ticket: entry?.ticket ?? slot?.ticket ?? null,
       projectId: opened?.projectId ?? '',
       projectPicked: false,
+      projectFallback: null,
       date: localDate(opened?.startedAt.getTime() ?? Date.now(), props.zone),
       start: opened
         ? localTime(opened.startedAt.getTime(), props.zone)
@@ -428,13 +433,16 @@ function EntryForm(props: {
   })
   let descriptionInput: HTMLInputElement | undefined
 
-  const work = createMemo(() => mergeWork(props.entries, props.recentWork))
+  const work = createMemo(() =>
+    mergeWork(props.entries, props.recentWork, (id) => canPick(props.projects, id)),
+  )
   const fill = createProjectFill({
     project: () => form.state.values.projectId,
     setProject: (projectId) => form.setFieldValue('projectId', projectId),
     picked: () => form.state.values.projectPicked,
+    fallback: () => form.state.values.projectFallback,
+    setFallback: (projectId) => form.setFieldValue('projectFallback', projectId),
     work,
-    projects: () => props.projects,
   })
 
   function untickTicket() {
@@ -517,11 +525,11 @@ function EntryForm(props: {
             label={m.timer_project()}
             projects={props.projects}
             value={field().state.value}
-            onChange={(value) => {
+            onPick={() => {
               fill.keep()
               form.setFieldValue('projectPicked', true)
-              field().handleChange(value)
             }}
+            onChange={field().handleChange}
           />
         )}
       </form.Field>

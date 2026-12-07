@@ -14,7 +14,7 @@ import type { Project } from '~/lib/queries/projects'
 import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
 import type { RecentWork } from '~/server/entries/entries.schemas'
-import { type Work, canPick, suggestWork } from './entries'
+import { type Work, suggestWork } from './entries'
 import { IssuePicker } from './issue-picker'
 import { TicketLabel } from './ticket-chip'
 
@@ -31,7 +31,7 @@ export function DescriptionCombobox(props: {
   ticket: string | null
   // The ticket's chip, at the end of the field.
   chip?: JSX.Element
-  // The work to suggest, newest first.
+  // The work to suggest, newest first (mergeWork).
   work: readonly RecentWork[]
   // The issue picker's recent issues.
   tickets: readonly string[]
@@ -60,11 +60,11 @@ export function DescriptionCombobox(props: {
   }
 
   const items = createMemo(() =>
-    suggestWork(
-      props.work,
-      { description: props.value, projectId: props.projectId || null, ticket: props.ticket },
-      (projectId) => canPick(props.projects, projectId),
-    ),
+    suggestWork(props.work, {
+      description: props.value,
+      projectId: props.projectId || null,
+      ticket: props.ticket,
+    }),
   )
   function shown() {
     return open() && items().length > 0

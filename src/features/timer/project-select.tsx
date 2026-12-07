@@ -57,6 +57,9 @@ export function ProjectSelect(props: {
   value: string
   disabled?: boolean
   onChange: (projectId: string) => void
+  // Every option the user selects, the one already shown included, so a caller can tell a
+  // confirmed choice from a value it set itself.
+  onPick?: (projectId: string) => void
 }) {
   // Kobalte keys options by value, so "No project" gets a key of its own.
   const options = createMemo(() =>
@@ -81,7 +84,13 @@ export function ProjectSelect(props: {
       optionValue="key"
       optionTextValue="label"
       value={selected()}
-      onChange={(option) => option && option.value !== props.value && props.onChange(option.value)}
+      onChange={(option) => {
+        if (!option) return
+        // Kobalte also reports the shown option again when the options change, as when the
+        // projects load; only a selection from the open list is the user's.
+        if (open()) props.onPick?.(option.value)
+        if (option.value !== props.value) props.onChange(option.value)
+      }}
       disabled={props.disabled}
       disallowEmptySelection
       gutter={4}
