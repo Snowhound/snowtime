@@ -77,13 +77,17 @@ export function timedLog(event: CalendarEvent): Loggable {
 // The Events popover's switches, which are user settings.
 export type EventFilters = Pick<
   Settings,
-  'showCalendarEvents' | 'showEventsWithoutGuests' | 'showDeclinedEvents' | 'showHiddenEvents'
+  | 'showCalendarEvents'
+  | 'showEventsWithoutGuests'
+  | 'showTasks'
+  | 'showDeclinedEvents'
+  | 'showHiddenEvents'
 >
 
 // Why the Events popover leaves an event out, besides Show calendar events, which leaves out
 // every one.
-export type LeftOut = 'hidden' | 'without_guests' | 'declined'
-export const LEFT_OUT: readonly LeftOut[] = ['hidden', 'without_guests', 'declined']
+export type LeftOut = 'hidden' | 'without_guests' | 'task' | 'declined'
+export const LEFT_OUT: readonly LeftOut[] = ['hidden', 'without_guests', 'task', 'declined']
 
 // All-day events, out of office, and working locations frame the day rather than fill it, so
 // only hiding leaves them out, not the guests switch.
@@ -91,8 +95,11 @@ function framesDay(event: CalendarEvent) {
   return event.allDay || event.kind === 'out_of_office' || event.kind === 'working_location'
 }
 
+// Tasks have their own switch.
 function withoutGuests(event: CalendarEvent, filters: EventFilters) {
-  return !filters.showEventsWithoutGuests && !event.guests && !framesDay(event)
+  return (
+    !filters.showEventsWithoutGuests && !event.guests && !framesDay(event) && event.kind !== 'task'
+  )
 }
 
 // `hidden` holds the keys the user hid (hiddenAs).
@@ -103,6 +110,7 @@ export function leftOut(
 ): LeftOut | null {
   if (hiddenAs(event, hidden) && !filters.showHiddenEvents) return 'hidden'
   if (withoutGuests(event, filters)) return 'without_guests'
+  if (event.kind === 'task' && !filters.showTasks) return 'task'
   if (event.response === 'declined' && !filters.showDeclinedEvents) return 'declined'
   return null
 }
@@ -113,7 +121,7 @@ export function leftOutCounts(
   hidden: ReadonlySet<string>,
   filters: EventFilters,
 ): Record<LeftOut, number> {
-  const counts = { hidden: 0, without_guests: 0, declined: 0 }
+  const counts = { hidden: 0, without_guests: 0, task: 0, declined: 0 }
   for (const event of events) {
     const reason = leftOut(event, hidden, filters)
     if (reason) counts[reason]++
@@ -130,6 +138,7 @@ export type SkipReason =
   | 'working_location'
   | 'out_of_office'
   | 'focus_time'
+  | 'task'
   | 'declined'
   | 'free'
 
@@ -145,6 +154,8 @@ export function skipReason(
   if (event.allDay) return 'all_day'
   if (event.kind === 'out_of_office') return 'out_of_office'
   if (event.kind === 'focus_time') return 'focus_time'
+  // Planned work, not a meeting, whether or not the Tasks switch shows it.
+  if (event.kind === 'task') return 'task'
   if (event.response === 'declined') return 'declined'
   if (event.free) return 'free'
   return null

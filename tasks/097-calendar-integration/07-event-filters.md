@@ -27,8 +27,9 @@ Workspace calendar passes a timed task as focus time, shown as free, without gue
 - **Log meetings** lists what the calendar shows and names what it leaves out: "Left out by
   your Events settings: 3 hidden events." Reworded on 2026-12-07 from the prototype's "Not
   listed, as in your calendar", which could read as Google Calendar.
-- Open: whether Google marks a task apart from focus time the user booked. Decided on
-  2026-12-07 to build the four switches only, with no Tasks switch. Google's `eventType`
+- Resolved by task 097.08: Google passes a timed task as free focus time, so a Tasks switch
+  followed. Before that: whether Google marks a task apart from focus time the user booked.
+  Decided on 2026-12-07 to build the four switches only, with no Tasks switch. Google's `eventType`
   values are `default`, `birthday`, `focusTime`, `fromGmail`, `outOfOffice`, and
   `workingLocation`; the Events resource names no field for tasks, and `source` is a URL
   only the creator sees

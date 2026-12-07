@@ -58,6 +58,14 @@ const KINDS: Record<string, CalendarEvent['kind']> = {
   focusTime: 'focus_time',
 }
 
+// Google passes a task with a time as focus time marked free, and focus time the user books as
+// busy. Google doesn't document this ("Tasks" in docs/architecture/calendar.md), so focus time
+// the user marks free reads as a task too.
+function kindOf(event: GoogleEvent): CalendarEvent['kind'] | undefined {
+  if (event.eventType === 'focusTime' && event.transparency === 'transparent') return 'task'
+  return KINDS[event.eventType ?? 'default']
+}
+
 const RESPONSES: Record<string, CalendarEvent['response']> = {
   accepted: 'accepted',
   tentative: 'tentative',
@@ -97,7 +105,7 @@ export function mapEvent(
   timeZone: string,
 ): CalendarEvent | null {
   if (event.status === 'cancelled') return null
-  const kind = KINDS[event.eventType ?? 'default']
+  const kind = kindOf(event)
   if (!kind || !event.start || !event.end) return null
   if (!event.start.date && !event.start.dateTime) return null
   const startedAt = instant(event.start, timeZone)

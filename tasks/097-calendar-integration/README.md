@@ -22,6 +22,7 @@ provider-neutral, so Outlook or an iCal feed later adds an adapter and no schema
 | 05  | [Google verification](05-google-verification.md)                               | 02         |
 | 06  | [Hide events](06-hide-events.md)                                               | 02         |
 | 07  | [Event filters](07-event-filters.md)                                           | 06         |
+| 08  | [A Tasks switch](08-tasks-switch.md)                                           | 07         |
 
 The prototype comes first and is approved before any build: the views matter more than the
 mechanics, and the build follows the approved design. Subtasks 02 to 04 each ship on their
@@ -76,7 +77,8 @@ interface CalendarEvent {
   allDay: boolean
   free: boolean // shown as free, not busy
   response: 'organizer' | 'accepted' | 'tentative' | 'none' | 'declined'
-  kind: 'event' | 'out_of_office' | 'working_location' | 'focus_time'
+  kind: 'event' | 'out_of_office' | 'working_location' | 'focus_time' | 'task'
+  guests: boolean // someone besides the user is invited
 }
 ```
 

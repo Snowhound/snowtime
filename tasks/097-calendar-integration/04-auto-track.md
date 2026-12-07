@@ -18,8 +18,9 @@ runs when the user opens Snowtime or returns to it, as in Toggl.
   regains focus, at most once in 5 minutes per tab. The unique key makes concurrent calls
   from two tabs or devices safe: one inserts, the other skips.
 - **What it logs.** Not declined, not free, not all-day, not out of office, working
-  location, or focus time, and not a series whose rule turns auto-track off. Not hidden
-  (097.06), and not without guests while the user's Events without guests is off (097.07).
+  location, focus time, or a task (097.08), and not a series whose rule turns auto-track
+  off. Not hidden (097.06), and not without guests while the user's Events without guests is
+  off (097.07).
   `skipReason` in `src/features/timer/meetings/meetings.ts` holds these rules for the
   client, and the sync should apply the same settings and hidden keys. Unanswered
   invitations are logged. Project from the series rule, else none; the same-description
@@ -42,8 +43,8 @@ runs when the user opens Snowtime or returns to it, as in Toggl.
 - [ ] Opening Snowtime logs started, unlogged meetings since the switch, at most 14 days
       back, into the source's organization, with the rule's project
 - [ ] A meeting under way logs ending at its scheduled end
-- [ ] Declined, free, all-day, out-of-office, working-location, and focus-time events, and
-      series turned off by a rule, aren't logged; unanswered invitations are
+- [ ] Declined, free, all-day, out-of-office, working-location, focus-time, and task events,
+      and series turned off by a rule, aren't logged; unanswered invitations are
 - [ ] A deleted auto-logged entry isn't logged again
 - [ ] Two tabs syncing at once log each meeting once
 - [ ] A user removed from the organization gets no entries in it

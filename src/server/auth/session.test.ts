@@ -76,6 +76,7 @@ describe('appSession', () => {
       calendarWeekend: false,
       showCalendarEvents: true,
       showEventsWithoutGuests: true,
+      showTasks: false,
       showDeclinedEvents: false,
       showHiddenEvents: false,
       appIcon: '02',

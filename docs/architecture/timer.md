@@ -210,7 +210,7 @@ it. Reports' totals copy as well.
   (`compact_buttons`), the Wide page setting (`wide_timer`), the Timer page's view and the
   calendar's weekend (`timer_view`, `calendar_weekend`; see "Timer calendar"), which
   calendar events show (`show_calendar_events`, `show_events_without_guests`,
-  `show_declined_events`, `show_hidden_events`; "Filters" in [calendar.md](calendar.md)),
+  `show_tasks`, `show_declined_events`, `show_hidden_events`; "Filters" in [calendar.md](calendar.md)),
   the app icon
   (`app_icon`, the header mark and favicon), the seasonal scene (`scene_collection`,
   `scene_pin`, `scene_background`, `scene_strength`, `surfaces`, `scene_weather`, `scene_intro`,

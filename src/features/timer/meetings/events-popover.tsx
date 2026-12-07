@@ -30,7 +30,7 @@ function hiddenHint(hidden: { events: number; series: number }) {
   return m.events_hidden_hint({ list })
 }
 
-// The four switches, with their hints.
+// The five switches, with their hints.
 export function EventFilterFields(props: {
   settings: Settings
   // What the user hid this week: occurrences, and series.
@@ -68,6 +68,22 @@ export function EventFilterFields(props: {
           <SwitchLabel>{m.events_without_guests()}</SwitchLabel>
           <SwitchDescription class="text-muted-foreground max-w-56 text-xs">
             {m.events_without_guests_hint()}
+          </SwitchDescription>
+        </div>
+        <SwitchControl>
+          <SwitchThumb />
+        </SwitchControl>
+      </Switch>
+      <Switch
+        class="flex items-center justify-between gap-4"
+        checked={props.settings.showTasks}
+        disabled={off()}
+        onChange={(showTasks) => update({ showTasks })}
+      >
+        <div class="grid gap-1">
+          <SwitchLabel>{m.events_tasks()}</SwitchLabel>
+          <SwitchDescription class="text-muted-foreground max-w-56 text-xs">
+            {m.events_tasks_hint()}
           </SwitchDescription>
         </div>
         <SwitchControl>

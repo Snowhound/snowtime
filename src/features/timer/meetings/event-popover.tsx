@@ -7,6 +7,7 @@ import CalendarIcon from 'lucide-solid/icons/calendar'
 import CheckIcon from 'lucide-solid/icons/check'
 import ChevronDownIcon from 'lucide-solid/icons/chevron-down'
 import CircleAlertIcon from 'lucide-solid/icons/circle-alert'
+import CircleCheckIcon from 'lucide-solid/icons/circle-check'
 import EyeIcon from 'lucide-solid/icons/eye'
 import EyeOffIcon from 'lucide-solid/icons/eye-off'
 import HeadphonesIcon from 'lucide-solid/icons/headphones'
@@ -208,6 +209,8 @@ export function EventPopover(props: {
     const e = event()
     if (e?.kind === 'focus_time')
       return [<HeadphonesIcon class="size-4 shrink-0" />, m.meeting_focus_time()] as const
+    if (e?.kind === 'task')
+      return [<CircleCheckIcon class="size-4 shrink-0" />, m.meeting_task()] as const
     if (e?.kind === 'out_of_office')
       return [<PlaneIcon class="size-4 shrink-0" />, m.meeting_out_of_office()] as const
     if (e?.kind === 'working_location')
@@ -293,7 +296,8 @@ export function EventPopover(props: {
                     )
                   })()}
                 </Show>
-                <Show when={e().free}>
+                {/* A task is always shown as free. */}
+                <Show when={e().free && e().kind !== 'task'}>
                   <Fact icon={<InfoIcon class="size-4 shrink-0" aria-hidden="true" />}>
                     {m.meeting_shown_free()}
                   </Fact>

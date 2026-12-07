@@ -22,6 +22,7 @@ const SETTINGS: Settings = {
   calendarWeekend: false,
   showCalendarEvents: true,
   showEventsWithoutGuests: true,
+  showTasks: false,
   showDeclinedEvents: false,
   showHiddenEvents: false,
   appIcon: '02',

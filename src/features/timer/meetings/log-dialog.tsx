@@ -79,6 +79,7 @@ const SKIPS: Record<SkipReason, () => string> = {
   working_location: m.meeting_working_location,
   out_of_office: m.meeting_out_of_office,
   focus_time: m.log_skip_focus_time,
+  task: m.log_skip_task,
   declined: m.log_skip_declined,
   free: m.meeting_shown_free,
 }
@@ -86,6 +87,7 @@ const SKIPS: Record<SkipReason, () => string> = {
 const NOT_LISTED: Record<LeftOut, (inputs: { count: number }) => string> = {
   hidden: m.log_not_listed_hidden,
   without_guests: m.log_not_listed_without_guests,
+  task: m.log_not_listed_tasks,
   declined: m.log_not_listed_declined,
 }
 

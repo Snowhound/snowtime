@@ -543,6 +543,7 @@
   "meeting_out_of_office": "Kontorist eemal",
   "meeting_working_location": "Tööasukoht",
   "meeting_focus_time": "Fookusaeg",
+  "meeting_task": "Ülesanne",
   "meeting_response_organizer": "Sina korraldad",
   "meeting_response_accepted": "Sa nõustusid",
   "meeting_response_tentative": "Sa vastasid „võib-olla“",
@@ -596,7 +597,9 @@
   "events_title": "Kalendri sündmused",
   "events_show": "Näita kalendri sündmusi",
   "events_without_guests": "Külalisteta sündmused",
-  "events_without_guests_hint": "Enda jaoks kinni pandud aeg, fookusaeg ja ajastatud ülesanded",
+  "events_without_guests_hint": "Enda jaoks kinni pandud aeg ja fookusaeg",
+  "events_tasks": "Ülesanded",
+  "events_tasks_hint": "Google'i kalendri kellaajaga ülesanded",
   "events_declined": "Sündmused, millest keeldusid",
   "events_hidden": "Peidetud sündmused",
   "events_hidden_hint": "Sel nädalal peitsid {list}. Lülita see sisse, et neid tuhmina näha ja uuesti kuvada.",
@@ -639,6 +642,7 @@
   "log_entry_deleted": "Selle kanne kustutati",
   "log_skip_declined": "Sa keeldusid",
   "log_skip_focus_time": "Fookusaeg, mitte koosolek",
+  "log_skip_task": "Ülesanne, mitte koosolek",
   "log_skip_hidden": "Sa peitsid selle",
   "log_skip_without_guests": "Külalisi pole",
   "log_not_listed": "Sündmuste seadete järgi välja jäetud: {list}.",
@@ -659,6 +663,16 @@
       "match": {
         "countPlural=one": "{count} külalisteta sündmus",
         "countPlural=*": "{count} külalisteta sündmust"
+      }
+    }
+  ],
+  "log_not_listed_tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} ülesanne",
+        "countPlural=*": "{count} ülesannet"
       }
     }
   ],

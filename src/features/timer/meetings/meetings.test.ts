@@ -16,10 +16,11 @@ import {
 
 const ZONE = 'Europe/Tallinn'
 const ORG = 'org-1'
-// The settings' defaults: declined and hidden events off.
+// The settings' defaults: tasks, declined, and hidden events off.
 const DEFAULTS: EventFilters = {
   showCalendarEvents: true,
   showEventsWithoutGuests: true,
+  showTasks: false,
   showDeclinedEvents: false,
   showHiddenEvents: false,
 }
@@ -123,6 +124,17 @@ describe('skipReason and startsChecked', () => {
     expect(skipReason(block, none, NO_GUESTS_OFF)).toBe('without_guests')
     expect(skipReason(event(), none, NO_GUESTS_OFF)).toBeNull()
     expect(startsChecked(timedLog(block), null, none, NO_GUESTS_OFF, now)).toBe(false)
+  })
+
+  test('auto-track skips tasks, with the Tasks switch on or off', () => {
+    const task = event({ kind: 'task', free: true, guests: false })
+    expect(skipReason(task, none, DEFAULTS)).toBe('task')
+    expect(skipReason(task, none, { ...DEFAULTS, showTasks: true })).toBe('task')
+    // The guests switch doesn't name a task.
+    expect(skipReason(task, none, NO_GUESTS_OFF)).toBe('task')
+    expect(startsChecked(timedLog(task), null, none, { ...DEFAULTS, showTasks: true }, now)).toBe(
+      false,
+    )
   })
 
   test('a started meeting nobody logged starts checked; one to come, logged, or hidden does not', () => {
@@ -230,11 +242,13 @@ describe('leftOut and leftOutCounts', () => {
   const focus = event({ key: 'k:focus', kind: 'focus_time', guests: false })
   const declined = event({ key: 'k:declined', response: 'declined' })
   const hiddenOne = event({ key: 'k:hidden', guests: false, response: 'declined' })
+  const task = event({ key: 'k:task', kind: 'task', free: true, guests: false })
   const hidden = new Set(['k:hidden'])
 
   test('the defaults leave out declined and hidden events, and keep those without guests', () => {
     expect(leftOut(event(), hidden, DEFAULTS)).toBeNull()
     expect(leftOut(block, hidden, DEFAULTS)).toBeNull()
+    expect(leftOut(task, hidden, DEFAULTS)).toBe('task')
     expect(leftOut(declined, hidden, DEFAULTS)).toBe('declined')
     // Hiding names the reason first, whatever else the event is.
     expect(leftOut(hiddenOne, hidden, DEFAULTS)).toBe('hidden')
@@ -244,6 +258,17 @@ describe('leftOut and leftOutCounts', () => {
     expect(leftOut(block, hidden, NO_GUESTS_OFF)).toBe('without_guests')
     expect(leftOut(focus, hidden, NO_GUESTS_OFF)).toBe('without_guests')
     expect(leftOut(event(), hidden, NO_GUESTS_OFF)).toBeNull()
+  })
+
+  test('only the Tasks switch governs tasks', () => {
+    const tasksOn = { ...DEFAULTS, showTasks: true }
+    expect(leftOut(task, hidden, tasksOn)).toBeNull()
+    expect(leftOut(task, hidden, { ...tasksOn, showEventsWithoutGuests: false })).toBeNull()
+    expect(leftOut(task, hidden, NO_GUESTS_OFF)).toBe('task')
+    // Tasks on leaves busy focus time to the guests switch.
+    expect(leftOut(focus, hidden, { ...tasksOn, showEventsWithoutGuests: false })).toBe(
+      'without_guests',
+    )
   })
 
   test('the guests switch keeps all-day events, out of office, and working locations', () => {
@@ -265,15 +290,17 @@ describe('leftOut and leftOutCounts', () => {
   })
 
   test('counts each reason', () => {
-    const events = [event(), block, focus, declined, hiddenOne]
+    const events = [event(), block, focus, task, declined, hiddenOne]
     expect(leftOutCounts(events, hidden, NO_GUESTS_OFF)).toEqual({
       hidden: 1,
       without_guests: 2,
+      task: 1,
       declined: 1,
     })
     expect(leftOutCounts(events, hidden, DEFAULTS)).toEqual({
       hidden: 1,
       without_guests: 0,
+      task: 1,
       declined: 1,
     })
   })

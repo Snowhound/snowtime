@@ -99,6 +99,7 @@ export const UpdateSettingsInput = v.object({
   calendarWeekend: v.optional(v.boolean()),
   showCalendarEvents: v.optional(v.boolean()),
   showEventsWithoutGuests: v.optional(v.boolean()),
+  showTasks: v.optional(v.boolean()),
   showDeclinedEvents: v.optional(v.boolean()),
   showHiddenEvents: v.optional(v.boolean()),
   appIcon: v.optional(AppIcon),
@@ -135,6 +136,7 @@ export const Settings = v.object({
   // Which calendar events the Timer page shows (the Events popover).
   showCalendarEvents: v.boolean(),
   showEventsWithoutGuests: v.boolean(),
+  showTasks: v.boolean(),
   showDeclinedEvents: v.boolean(),
   showHiddenEvents: v.boolean(),
   appIcon: AppIcon,

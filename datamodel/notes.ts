@@ -229,6 +229,8 @@ export const tables: Record<string, TableNotes> = {
         'Boolean 0/1 (CHECK), default 1. The Timer page shows calendar events at all: the first switch of the Events popover.',
       show_events_without_guests:
         'Boolean 0/1 (CHECK), default 1. Timed events and focus time that invite no one else show, and auto-track logs them. All-day events, out of office, and working locations show either way.',
+      show_tasks:
+        'Boolean 0/1 (CHECK), default 0. Tasks with a time from the calendar show. Auto-track never logs them.',
       show_declined_events: 'Boolean 0/1 (CHECK), default 0. Events the user declined show.',
       show_hidden_events:
         'Boolean 0/1 (CHECK), default 0. The events the user hid (calendar_hidden_event) show faded in the calendar, to show again. The list leaves them out either way.',

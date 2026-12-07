@@ -5,7 +5,8 @@ events as time entries (task 097). The product decisions, the provider-neutral d
 data model, and why calendar access is its own connection are in the
 [task README](../../tasks/097-calendar-integration/README.md#decisions). This page records
 how the connection and logging work (subtask 02, 2026-11-03), hiding events (subtask 06,
-2026-12-07), and the Events popover's filters (subtask 07, 2026-12-07).
+2026-12-07), the Events popover's filters (subtask 07, 2026-12-07), and tasks (subtask 08,
+2026-12-08).
 
 ## Connecting
 
@@ -127,13 +128,14 @@ keys.
 ## Filters
 
 The Events popover in the calendar's toolbar turns kinds of event off (design:
-`prototypes/calendar-hiding.html`). Its four switches are user settings in `user_settings`,
+`prototypes/calendar-hiding.html`). Its five switches are user settings in `user_settings`,
 saved at once like the View popover's:
 
 | Setting               | Column                       | Default | Off leaves out                             |
 | --------------------- | ---------------------------- | ------- | ------------------------------------------ |
 | Show calendar events  | `show_calendar_events`       | on      | every event, in the calendar and the list  |
 | Events without guests | `show_events_without_guests` | on      | timed events and focus time without guests |
+| Tasks                 | `show_tasks`                 | off     | tasks with a time (see "Tasks")            |
 | Declined events       | `show_declined_events`       | off     | events the user declined                   |
 | Hidden events         | `show_hidden_events`         | off     | the events the user hid                    |
 
@@ -141,6 +143,10 @@ saved at once like the View popover's:
   so Events without guests keeps them; only hiding removes one. Declined events is off by
   default, so declined events that showed before the setting existed no longer do; the
   approved design chose that.
+- Only the Tasks switch governs tasks; Events without guests leaves them be. Tasks is off by
+  default, as the user who asked for it wanted: tasks are planned work, not meetings to log.
+  Like Declined events, that changes what users see: tasks that showed as focus time before
+  the setting existed no longer do.
 - `leftOut` in `src/features/timer/meetings/meetings.ts` gives the reason a switch leaves an
   event out, and `createMeetingState().shownEvents()` draws the rest. The filters run on the
   client: `listCalendarEvents` answers every event of the shown calendars, hidden ones
@@ -159,18 +165,31 @@ saved at once like the View popover's:
   with or without Compact buttons. With Show calendar events off the count is every event.
   Events already logged here don't count.
 - Log meetings lists what the calendar would show, so the guests, declined, and hidden
-  switches apply there too, and names what they leave out of its range: "Not listed, as in
-  your calendar: 3 hidden events." Show calendar events doesn't apply, since the user opened
-  the dialog to log.
+  switches apply there too, and names what they leave out of its range: "Left out by your
+  Events settings: 3 hidden events." Show calendar events doesn't apply, since the user
+  opened the dialog to log.
 - `skipReason` gives an event the `without_guests` reason while Events without guests is
-  off, so what the calendar leaves out isn't logged behind the user's back either. The rule
-  is ready for auto-track (subtask 04), which isn't built yet.
+  off, so what the calendar leaves out isn't logged behind the user's back either. It gives
+  a task the `task` reason with the Tasks switch on or off, as it does focus time. The rules
+  are ready for auto-track (subtask 04), which isn't built yet.
 
-Open: whether Google marks a timed task apart from focus time the user booked. The
-`eventType` values are `default`, `birthday`, `focusTime`, `fromGmail`, `outOfOffice`, and
-`workingLocation`, and the Events resource names no field for tasks
+## Tasks
+
+The Google adapter maps focus time shown as free to the kind `task`, and focus time shown as
+busy stays `focus_time` (`kindOf` in `providers/google.server.ts`). The calendar draws a task
+with a circle-check icon, and its popover says "Task" in place of the guests line.
+
+The signal is undocumented. On 2026-12-07, in the maintainer's Workspace calendar in
+production, a Google task with a time came from `events.list` as `eventType: focusTime` with
+`transparency: transparent`, and focus time the user booked came as `focusTime`, opaque.
+Google's own dialogs say "Free" for the task and "Busy" for the focus session. Google's docs
+don't mention tasks: the `eventType` values are `default`, `birthday`, `focusTime`,
+`fromGmail`, `outOfOffice`, and `workingLocation`, and the focus-time guide says focus time
+is created opaque
 ([Events reference](https://developers.google.com/workspace/calendar/api/v3/reference/events),
-[Event types](https://developers.google.com/workspace/calendar/api/guides/event-types)); the
-Tasks API keeps tasks apart. A free event without guests can also be a focus session the
-user booked, so Events without guests names what Snowtime can tell, and there is no Tasks
-switch until live data settles it (task 097.07 lists the comparison).
+[Event types](https://developers.google.com/workspace/calendar/api/guides/event-types)).
+
+- A user who marks their own focus time free sees it counted as a task, behind the Tasks
+  switch.
+- If Google changes how it passes tasks, they show as focus time again, under Events
+  without guests. The adapter test pins the mapping, not Google's behavior.
