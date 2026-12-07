@@ -1171,6 +1171,7 @@ export function TimerCalendar(props: {
         runningSince={props.running?.startedAt.getTime() ?? null}
         formatTime={formatTime}
         suggest={suggest}
+        below={narrow()}
         onLog={(items, projectId) => {
           setEventTarget(null)
           logMeetings(items.map((item) => ({ item, projectId })))

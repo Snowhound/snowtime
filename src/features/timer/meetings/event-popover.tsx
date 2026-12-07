@@ -79,7 +79,7 @@ export function EventPopover(props: {
   // Where focus goes once a hide closes the popover and takes its anchor away: the Undo.
   focusAfterHide: () => HTMLElement | null | undefined
   onClose: () => void
-  // Beside a calendar block; below a list row, which spans the width.
+  // Beside a calendar block; below a list row or a phone's one-day column, which span the width.
   below?: boolean
 }) {
   const shown = createMemo<EventTarget | null>((last) => props.target ?? last, null)
