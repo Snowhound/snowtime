@@ -1,15 +1,16 @@
 // A calendar meeting on the week grid (prototypes/calendar-events.html, the outline look): a
-// dashed frame beside the entries, gray, with icons for a series and focus time. Out of
+// dashed frame beside the entries, gray, with icons for a series, focus time, and tasks. Out of
 // office greys its hours behind the entries instead, and all-day events sit in a strip over
 // the grid. With Hidden events on, an event the user hid is drawn faded and in italics, with an
 // eye-off icon, so it can be shown again (prototypes/calendar-hiding.html).
 import CalendarCheckIcon from 'lucide-solid/icons/calendar-check'
+import CircleCheckIcon from 'lucide-solid/icons/circle-check'
 import EyeOffIcon from 'lucide-solid/icons/eye-off'
 import HeadphonesIcon from 'lucide-solid/icons/headphones'
 import MapPinIcon from 'lucide-solid/icons/map-pin'
 import PlaneIcon from 'lucide-solid/icons/plane'
 import RepeatIcon from 'lucide-solid/icons/repeat'
-import { For, Show } from 'solid-js'
+import { For, Match, Show, Switch } from 'solid-js'
 import { m } from '~/paraglide/messages.js'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
 import { HOUR_PX, formatRange } from '../calendar/calendar-block'
@@ -33,6 +34,7 @@ export function meetingTitle(event: CalendarEvent) {
 
 function note(event: CalendarEvent, now: number) {
   if (event.response === 'declined') return m.meeting_declined()
+  if (event.kind === 'task') return m.meeting_task()
   if (event.free) return m.meeting_free()
   if (event.response === 'none') return m.meeting_unanswered()
   if (event.startedAt.getTime() <= now && event.stoppedAt.getTime() > now) {
@@ -77,16 +79,20 @@ export function EventBlock(props: {
           when={!props.hidden}
           fallback={<EyeOffIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />}
         >
-          <Show
-            when={event().kind === 'focus_time'}
+          <Switch
             fallback={
               <Show when={event().seriesKey}>
                 <RepeatIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
               </Show>
             }
           >
-            <HeadphonesIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
-          </Show>
+            <Match when={event().kind === 'focus_time'}>
+              <HeadphonesIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
+            </Match>
+            <Match when={event().kind === 'task'}>
+              <CircleCheckIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
+            </Match>
+          </Switch>
         </Show>
       </>
     )

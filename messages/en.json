@@ -543,6 +543,7 @@
   "meeting_out_of_office": "Out of office",
   "meeting_working_location": "Working location",
   "meeting_focus_time": "Focus time",
+  "meeting_task": "Task",
   "meeting_response_organizer": "You organize it",
   "meeting_response_accepted": "You accepted",
   "meeting_response_tentative": "You said maybe",
@@ -596,7 +597,9 @@
   "events_title": "Calendar events",
   "events_show": "Show calendar events",
   "events_without_guests": "Events without guests",
-  "events_without_guests_hint": "Time blocked for yourself, focus time, and scheduled tasks",
+  "events_without_guests_hint": "Time blocked for yourself and focus time",
+  "events_tasks": "Tasks",
+  "events_tasks_hint": "Tasks with a time from Google Calendar",
   "events_declined": "Declined events",
   "events_hidden": "Hidden events",
   "events_hidden_hint": "This week you hid {list}. Turn this on to view them dimmed and unhide them.",
@@ -639,6 +642,7 @@
   "log_entry_deleted": "Its entry was deleted",
   "log_skip_declined": "You declined it",
   "log_skip_focus_time": "Focus time, not a meeting",
+  "log_skip_task": "Task, not a meeting",
   "log_skip_hidden": "You hid it",
   "log_skip_without_guests": "No guests",
   "log_not_listed": "Left out by your Events settings: {list}.",
@@ -659,6 +663,16 @@
       "match": {
         "countPlural=one": "{count} event without guests",
         "countPlural=*": "{count} events without guests"
+      }
+    }
+  ],
+  "log_not_listed_tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task",
+        "countPlural=*": "{count} tasks"
       }
     }
   ],

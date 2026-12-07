@@ -78,6 +78,7 @@ function settings(timerView: Settings['timerView']): Settings {
     calendarWeekend: false,
     showCalendarEvents: true,
     showEventsWithoutGuests: true,
+    showTasks: false,
     showDeclinedEvents: false,
     showHiddenEvents: false,
     appIcon: '02',

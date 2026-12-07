@@ -397,6 +397,9 @@ export const userSettings = sqliteTable(
     showEventsWithoutGuests: integer('show_events_without_guests', { mode: 'boolean' })
       .default(sql`1`)
       .notNull(),
+    showTasks: integer('show_tasks', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
     showDeclinedEvents: integer('show_declined_events', { mode: 'boolean' })
       .default(sql`0`)
       .notNull(),
@@ -421,6 +424,7 @@ export const userSettings = sqliteTable(
     check('user_settings_calendar_weekend', sql`calendar_weekend IN (0, 1)`),
     check('user_settings_show_calendar_events', sql`show_calendar_events IN (0, 1)`),
     check('user_settings_show_events_without_guests', sql`show_events_without_guests IN (0, 1)`),
+    check('user_settings_show_tasks', sql`show_tasks IN (0, 1)`),
     check('user_settings_show_declined_events', sql`show_declined_events IN (0, 1)`),
     check('user_settings_show_hidden_events', sql`show_hidden_events IN (0, 1)`),
   ],

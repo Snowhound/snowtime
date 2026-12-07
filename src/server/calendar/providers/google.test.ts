@@ -91,6 +91,13 @@ describe('mapEvent', () => {
     expect(map({ eventType: 'workingLocation' })?.kind).toBe('working_location')
   })
 
+  test('focus time shown as free is a task with a time; booked focus time is busy', () => {
+    expect(map({ eventType: 'focusTime', transparency: 'transparent' })?.kind).toBe('task')
+    expect(map({ eventType: 'focusTime', transparency: 'opaque' })?.kind).toBe('focus_time')
+    // Only focus time: a free event is still an event.
+    expect(map({ transparency: 'transparent' })?.kind).toBe('event')
+  })
+
   test('cancelled occurrences, unknown event types, and events without times are left out', () => {
     expect(map({ status: 'cancelled' })).toBeNull()
     expect(map({ eventType: 'birthday' })).toBeNull()

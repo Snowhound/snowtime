@@ -26,10 +26,11 @@ function meeting(id: string, start: string, end: string, patch: Partial<Calendar
   } satisfies CalendarEvent
 }
 
-// The settings' defaults: declined and hidden events off.
+// The settings' defaults: tasks, declined, and hidden events off.
 const DEFAULTS: EventFilters = {
   showCalendarEvents: true,
   showEventsWithoutGuests: true,
+  showTasks: false,
   showDeclinedEvents: false,
   showHiddenEvents: false,
 }
@@ -118,7 +119,7 @@ describe('LogDialog', () => {
     })
     const task = meeting('Review PR', '2026-11-03T13:00:00Z', '2026-11-03T13:30:00Z', {
       guests: false,
-      kind: 'focus_time',
+      kind: 'task',
       free: true,
     })
     const vendor = meeting('Vendor call', '2026-11-03T09:00:00Z', '2026-11-03T09:30:00Z', {
@@ -144,9 +145,29 @@ describe('LogDialog', () => {
     expect(screen.queryByText('Vendor call')).toBeNull()
     expect(
       screen.getByText(
-        'Left out by your Events settings: 2 events without guests and 1 declined event.',
+        'Left out by your Events settings: 1 event without guests, 1 task, and 1 declined event.',
       ),
     ).toBeInTheDocument()
+  })
+
+  test('with Tasks on, lists a task unchecked, as not a meeting', async () => {
+    const task = meeting('Review PR', '2026-11-03T13:00:00Z', '2026-11-03T13:30:00Z', {
+      guests: false,
+      kind: 'task',
+      free: true,
+    })
+    const standup = meeting('Standup', '2026-11-03T07:30:00Z', '2026-11-03T07:45:00Z')
+    api.listCalendarEvents.mockResolvedValue({
+      events: [standup, task],
+      logs: [],
+      hidden: [],
+      connections: [],
+    })
+    renderDialog(new Set(), { ...DEFAULTS, showTasks: true, showEventsWithoutGuests: false })
+    expect(await screen.findByRole('checkbox', { name: /Standup/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Review PR/ })).not.toBeChecked()
+    expect(screen.getByText('Task, not a meeting')).toBeInTheDocument()
+    expect(screen.queryByText(/^Left out by/)).toBeNull()
   })
 
   test('a day with every meeting logged has no checkbox', async () => {

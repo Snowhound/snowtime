@@ -22,6 +22,7 @@ const columns = {
   calendarWeekend: userSettings.calendarWeekend,
   showCalendarEvents: userSettings.showCalendarEvents,
   showEventsWithoutGuests: userSettings.showEventsWithoutGuests,
+  showTasks: userSettings.showTasks,
   showDeclinedEvents: userSettings.showDeclinedEvents,
   showHiddenEvents: userSettings.showHiddenEvents,
   appIcon: userSettings.appIcon,

@@ -66,12 +66,14 @@ describe('settings', () => {
     expect(before).toMatchObject({
       showCalendarEvents: true,
       showEventsWithoutGuests: true,
+      showTasks: false,
       showDeclinedEvents: false,
       showHiddenEvents: false,
     })
     const filters = {
       showCalendarEvents: false,
       showEventsWithoutGuests: false,
+      showTasks: true,
       showDeclinedEvents: true,
       showHiddenEvents: true,
     }
@@ -87,6 +89,7 @@ describe('settings', () => {
       await member('updateSettings', {
         showCalendarEvents: before.showCalendarEvents,
         showEventsWithoutGuests: before.showEventsWithoutGuests,
+        showTasks: before.showTasks,
         showDeclinedEvents: before.showDeclinedEvents,
         showHiddenEvents: before.showHiddenEvents,
       }),

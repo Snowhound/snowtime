@@ -91,6 +91,7 @@ function defaultSettings(): Settings {
     calendarWeekend: false,
     showCalendarEvents: true,
     showEventsWithoutGuests: true,
+    showTasks: false,
     showDeclinedEvents: false,
     showHiddenEvents: false,
     appIcon: '02',
@@ -1805,6 +1806,7 @@ describe('meetings in the list', () => {
     // The list's header has no Events button; the calendar's toolbar has it.
     expect(screen.queryByRole('button', { name: /^Events/ })).toBeNull()
     const popover = await openView()
+    expect(within(popover).getByRole('switch', { name: /^Tasks/ })).not.toBeChecked()
     expect(within(popover).getByText('Calendar events')).toHaveTextContent(
       'Calendar events · 2 not shown',
     )
@@ -1947,5 +1949,50 @@ describe('meetings in the list', () => {
     expect(
       within(await openView()).queryByRole('switch', { name: 'Show calendar events' }),
     ).toBeNull()
+  })
+
+  test('tasks stay out until the Tasks switch shows them, and the guests switch leaves them be', async () => {
+    saveSettings()
+    server.settings = { ...defaultSettings(), timerView: 'calendar' }
+    const task: CalendarEvent = {
+      ...meeting('Review PR', todayAt('13:00'), todayAt('13:30')),
+      kind: 'task',
+      free: true,
+      guests: false,
+    }
+    const focus: CalendarEvent = {
+      ...meeting('Deep work', todayAt('10:00'), todayAt('11:00')),
+      kind: 'focus_time',
+      guests: false,
+    }
+    events = [meeting('Standup', todayAt('09:00'), todayAt('09:15')), task, focus]
+    renderView()
+    function drawn(title: string) {
+      return screen.queryByRole('button', { name: new RegExp(`^Meeting, not logged: ${title}`) })
+    }
+    await screen.findByRole('button', { name: /^Meeting, not logged: Standup/ })
+    expect(drawn('Review PR')).toBeNull()
+    expect(drawn('Deep work')).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Events, 1 not shown' }))
+    const filters = await screen.findByRole('dialog', { name: 'Calendar events' })
+    expect(filters.textContent).toMatch(
+      /Show calendar events.*Events without guests.*Tasks.*Declined events.*Hidden events/,
+    )
+    await userEvent.click(within(filters).getByRole('switch', { name: /^Tasks/ }))
+    expect(fn.updateSettings).toHaveBeenCalledWith({ showTasks: true })
+    expect(
+      await screen.findByRole('button', { name: /^Meeting, not logged: Review PR, .*, Task$/ }),
+    ).toBeInTheDocument()
+
+    await userEvent.click(within(filters).getByRole('switch', { name: /^Events without guests/ }))
+    await waitFor(() => expect(drawn('Deep work')).toBeNull())
+    expect(drawn('Review PR')).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(drawn('Review PR')!)
+    const popover = await screen.findByRole('dialog', { name: 'Review PR' })
+    expect(within(popover).getByText('Task')).toBeInTheDocument()
+    expect(within(popover).queryByText('Only you, no guests')).toBeNull()
   })
 })
