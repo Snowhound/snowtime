@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test'
 import { eq, inArray } from 'drizzle-orm'
 import { v7 as uuidv7 } from 'uuid'
 import * as v from 'valibot'
@@ -18,6 +18,8 @@ import {
   CreateEntryInput,
   MAX_BATCH_ENTRIES,
   MAX_ENTRY_HOURS,
+  MAX_RECENT_WORK,
+  RECENT_WORK_DAYS,
   UpdateEntryInput,
 } from './entries.schemas'
 import {
@@ -27,6 +29,7 @@ import {
   deleteEntry,
   getFirstEntryStart,
   listEntries,
+  listRecentWork,
   updateEntry,
 } from './entries.server'
 
@@ -638,5 +641,75 @@ describe('deleteEntry', () => {
     await as(scopes.owner, () => deleteEntry(db, scopes.owner, { id: entry.id }))
     const ids = (await listEntries(db, scopes.owner, range)).map((e) => e.id)
     expect(ids).not.toContain(entry.id)
+  })
+})
+
+describe('listRecentWork', () => {
+  beforeAll(() => setSystemTime(NOW))
+  afterAll(() => setSystemTime())
+
+  function keyOf(work: { description: string; ticket: string | null; projectId: string | null }) {
+    return JSON.stringify([work.description, work.ticket, work.projectId])
+  }
+
+  test("the user's own distinct work in the organization, newest first, with its last start", async () => {
+    const work = await listRecentWork(db, scopes.member)
+    const own = await listEntries(db, scopes.member, { ...range, userId: U.member })
+    const latest = new Map<string, number>()
+    for (const e of own) {
+      if ((!e.description && !e.ticket) || e.startedAt > NOW) continue
+      latest.set(keyOf(e), Math.max(latest.get(keyOf(e)) ?? 0, e.startedAt.getTime()))
+    }
+    expect(new Map(work.map((w) => [keyOf(w), w.lastUsedAt.getTime()]))).toEqual(latest)
+    const starts = work.map((w) => w.lastUsedAt.getTime())
+    expect(starts).toEqual(starts.toSorted((a, b) => b - a))
+    // The running timer's work leads; Harbor's work stays in Harbor.
+    expect(work[0]).toMatchObject({ description: 'Landing page', projectId: P.website })
+    expect(work.map((w) => w.description)).not.toContain('Audit prep')
+    expect(work.map((w) => w.description)).not.toContain('')
+  })
+
+  test(`only work of the last ${RECENT_WORK_DAYS} days`, async () => {
+    function daysAgo(days: number, description: string) {
+      const startedAt = new Date(NOW.getTime() - days * DAY)
+      const stoppedAt = new Date(startedAt.getTime() + 3_600_000)
+      return { id: uuidv7(), description, startedAt, stoppedAt }
+    }
+    await as(scopes.member, async () => {
+      await createEntry(db, scopes.member, daysAgo(RECENT_WORK_DAYS - 1, 'Quarterly plan'))
+      await createEntry(db, scopes.member, daysAgo(RECENT_WORK_DAYS + 1, 'Old roadmap'))
+    })
+    const descriptions = (await listRecentWork(db, scopes.member)).map((w) => w.description)
+    expect(descriptions).toContain('Quarterly plan')
+    expect(descriptions).not.toContain('Old roadmap')
+  })
+
+  test("leaves out deleted entries and archived projects' work", async () => {
+    const engLead = await listRecentWork(db, scopes.engLead)
+    expect(engLead.length).toBeGreaterThan(0)
+    expect(engLead.map((w) => w.projectId)).not.toContain(P.legacy)
+    const engineer = await listRecentWork(db, scopes.engineer)
+    expect(engineer.map((w) => w.description)).not.toContain('Logged by mistake')
+  })
+
+  test(`answers at most ${MAX_RECENT_WORK}, the newest`, async () => {
+    const harbor = await scopeOf(db, U.engineer, O.harbor)
+    const count = MAX_RECENT_WORK + 5
+    await as(harbor, async () => {
+      await db.insert(timeEntry).values(
+        Array.from({ length: count }, (_, i) => ({
+          id: uuidv7(),
+          organizationId: O.harbor,
+          userId: U.engineer,
+          description: `Task ${i}`,
+          startedAt: new Date(NOW.getTime() - (i + 1) * 3_600_000),
+          stoppedAt: new Date(NOW.getTime() - (i + 1) * 3_600_000 + 1_800_000),
+        })),
+      )
+    })
+    const work = await listRecentWork(db, harbor)
+    expect(work).toHaveLength(MAX_RECENT_WORK)
+    expect(work[0].description).toBe('Task 0')
+    expect(work.at(-1)!.description).toBe(`Task ${MAX_RECENT_WORK - 1}`)
   })
 })

@@ -7,6 +7,7 @@ import { addDays, atLocalTime, localDate } from '~/lib/calendar'
 import { newId } from '~/lib/queries/query'
 import type { Settings } from '~/lib/queries/settings'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
+import type { RecentWork } from '~/server/entries/entries.schemas'
 import { AppError } from '~/server/errors'
 import type { UpdateSettingsInput } from '~/server/settings/settings.schemas'
 import type { Entry, RunningTimer } from './queries'
@@ -19,6 +20,7 @@ const fn = vi.hoisted(() => ({
   startTimer: vi.fn(),
   stopTimer: vi.fn(),
   listEntries: vi.fn(),
+  listRecentWork: vi.fn(),
   getFirstEntryStart: vi.fn(),
   createEntry: vi.fn(),
   createEntries: vi.fn(),
@@ -60,11 +62,14 @@ const snowtime = {
 const server: {
   running: RunningTimer | null
   entries: Entry[]
+  // listRecentWork's answer: work older than the loaded days.
+  recentWork: RecentWork[]
   settings: Settings
   issueLinks: string | null
 } = {
   running: null,
   entries: [],
+  recentWork: [],
   settings: defaultSettings(),
   issueLinks: null,
 }
@@ -172,6 +177,8 @@ beforeEach(() => {
   // Copies, as the real server sends: the query cache writes into the objects it holds.
   fn.getRunningTimer.mockImplementation(async () => server.running && { ...server.running })
   fn.listEntries.mockImplementation(async () => server.entries.map((e) => ({ ...e })))
+  server.recentWork = []
+  fn.listRecentWork.mockImplementation(async () => server.recentWork.map((w) => ({ ...w })))
   fn.getFirstEntryStart.mockImplementation(async () => {
     const starts = [...server.entries, ...(server.running ? [server.running] : [])].map((e) =>
       e.startedAt.getTime(),
@@ -754,6 +761,129 @@ describe('TimerView', () => {
     await userEvent.keyboard('{Escape}')
     expect(within(popover).queryByRole('listbox')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Add entry' })).toBeInTheDocument()
+  })
+
+  describe('recent work from 90 days', () => {
+    const DAY = 86_400_000
+    const legacy = { ...snowtime, id: newId(), name: 'Legacy', archivedAt: new Date() }
+    function usedDaysAgo(days: number, description: string, projectId: string | null) {
+      return { description, ticket: null, projectId, lastUsedAt: new Date(Date.now() - days * DAY) }
+    }
+    beforeEach(() => {
+      fn.listProjects.mockResolvedValue([snowtime, legacy])
+      server.recentWork = [
+        usedDaysAgo(1, 'Invoice export review', snowtime.id),
+        usedDaysAgo(40, 'Quarterly review', snowtime.id),
+        usedDaysAgo(50, 'Legacy review', legacy.id),
+        usedDaysAgo(60, 'Hiring', null),
+      ]
+    })
+    function project() {
+      return within(timer()).getByLabelText('Project')
+    }
+    async function pickProject(name: string) {
+      await userEvent.click(project())
+      await userEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    test("the timer suggests the server's older work after the loaded entries', without archived projects", async () => {
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+      await userEvent.type(description, 'review')
+      const suggestions = await within(timer()).findByRole('listbox', { name: 'Recent entries' })
+      await waitFor(() =>
+        expect(
+          within(suggestions)
+            .getAllByRole('option')
+            .map((o) => o.textContent),
+        ).toEqual(['Invoice export reviewSnowtime', 'Quarterly reviewSnowtime']),
+      )
+    })
+
+    test('a used description typed in full fills its project, and typing on puts the draft back', async () => {
+      localStorage.setItem(`snowtime:timer-project:${userId}:${organizationId}`, '')
+      server.recentWork = [usedDaysAgo(40, 'Quarterly review', snowtime.id)]
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+
+      await userEvent.type(description, ' quarterly REVIEW')
+      expect(project()).toHaveTextContent('Snowtime')
+      await userEvent.type(description, ' notes')
+      expect(project()).toHaveTextContent('No project')
+      await userEvent.type(description, '{Backspace}'.repeat(6))
+      expect(project()).toHaveTextContent('Snowtime')
+      await userEvent.type(description, '{Enter}')
+      expect(fn.startTimer).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'quarterly REVIEW', projectId: snowtime.id }),
+      )
+    })
+
+    test("a picked project stays, No project included, and archived projects' work fills nothing", async () => {
+      localStorage.setItem(`snowtime:timer-project:${userId}:${organizationId}`, snowtime.id)
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      const description = within(timer()).getByPlaceholderText('What are you working on?')
+
+      await userEvent.type(description, 'Legacy review')
+      expect(project()).toHaveTextContent('Snowtime')
+      await userEvent.clear(description)
+      await userEvent.type(description, 'Hiring')
+      expect(project()).toHaveTextContent('No project')
+
+      await userEvent.clear(description)
+      expect(project()).toHaveTextContent('Snowtime')
+
+      await pickProject('No project')
+      await userEvent.type(description, 'Quarterly review')
+      expect(project()).toHaveTextContent('No project')
+      await pickProject('Snowtime')
+      await userEvent.clear(description)
+      await userEvent.type(description, 'Hiring')
+      expect(project()).toHaveTextContent('Snowtime')
+    })
+
+    test('the running timer saves the project its description filled', async () => {
+      server.running = {
+        ...entry(0, '00:00', '00:01', 'Draft'),
+        stoppedAt: null,
+        startedAt: new Date(Date.now() - 60_000),
+        projectId: null,
+        project: null,
+      }
+      fn.updateEntry.mockImplementation(async (data) => ({ ...server.running, ...data }))
+      renderView()
+      const description = await within(timer()).findByDisplayValue('Draft')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      await userEvent.clear(description)
+      await userEvent.type(description, 'Quarterly review{Enter}')
+      expect(fn.updateEntry).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Quarterly review', projectId: snowtime.id }),
+      )
+    })
+
+    test('Add entry fills the project unless one was picked in the popover', async () => {
+      renderView()
+      await screen.findByDisplayValue('Invoice export review')
+      await waitFor(() => expect(fn.listRecentWork).toHaveBeenCalled())
+      await userEvent.click(screen.getByRole('button', { name: 'Add entry' }))
+      const popover = await screen.findByRole('dialog', { name: 'Add entry' })
+      const description = within(popover).getByLabelText('Description')
+      const projectField = within(popover).getByLabelText('Project')
+
+      await userEvent.type(description, 'Quarterly review')
+      expect(projectField).toHaveTextContent('Snowtime')
+
+      await userEvent.click(projectField)
+      await userEvent.click(await screen.findByRole('option', { name: 'No project' }))
+      await userEvent.clear(description)
+      await userEvent.type(description, 'Quarterly review')
+      expect(projectField).toHaveTextContent('No project')
+    })
   })
 
   test('Add entry keeps a dismissed draft and clears it on Cancel', async () => {

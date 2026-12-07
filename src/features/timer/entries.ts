@@ -15,6 +15,7 @@ import {
   weekRange,
 } from '~/lib/calendar'
 import { m } from '~/paraglide/messages.js'
+import type { RecentWork } from '~/server/entries/entries.schemas'
 
 export interface EntryTimes {
   startedAt: Date
@@ -107,10 +108,14 @@ export function lastEnded<T extends EntryTimes>(
 }
 
 // What a piece of work is: its description, ticket, and project.
-interface Work {
+export interface Work {
   description: string
   ticket: string | null
   projectId: string | null
+}
+
+function workKey(work: Work) {
+  return JSON.stringify([work.description, work.ticket, work.projectId])
 }
 
 // The newest entries with distinct work, for "Continue recent". Entries with neither a
@@ -120,7 +125,7 @@ export function recentWork<T extends EntryTimes & Work>(entries: readonly T[], l
   const recent: T[] = []
   const sorted = [...entries].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
   for (const entry of sorted) {
-    const key = JSON.stringify([entry.description, entry.ticket, entry.projectId])
+    const key = workKey(entry)
     if ((!entry.description && !entry.ticket) || seen.has(key)) continue
     seen.add(key)
     recent.push(entry)
@@ -129,25 +134,69 @@ export function recentWork<T extends EntryTimes & Work>(entries: readonly T[], l
   return recent
 }
 
-// Recent work whose ticket and description contain the typed text, for the description
-// fields' suggestions: newest first, leaving out the work already in
-// the fields and work whose project can't be picked any more.
-export function suggestWork<T extends EntryTimes & Work>(
-  entries: readonly T[],
+// The description fields' work: the loaded entries' distinct work and listRecentWork's 90
+// days, each work once, newest first. Where both have a work, the loaded entries' copy
+// counts, since they hold changes the server's answer doesn't have yet.
+export function mergeWork(
+  entries: readonly (EntryTimes & Work)[],
+  recent: readonly RecentWork[],
+): RecentWork[] {
+  const loaded = recentWork(entries, Infinity).map((e) => ({
+    description: e.description,
+    ticket: e.ticket,
+    projectId: e.projectId,
+    lastUsedAt: e.startedAt,
+  }))
+  const seen = new Set(loaded.map(workKey))
+  const older = recent.filter((w) => !seen.has(workKey(w)))
+  // A stable sort, so the loaded work stays ahead on a tie.
+  return [...loaded, ...older].sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
+}
+
+// Whether work's project can be picked again: none, or one of the projects that isn't
+// archived. A deleted project, or one the user no longer sees, isn't among them.
+export function canPick(
+  projects: readonly { id: string; archivedAt: Date | null }[],
+  projectId: string | null,
+) {
+  if (!projectId) return true
+  const project = projects.find((p) => p.id === projectId)
+  return !!project && !project.archivedAt
+}
+
+// Recent work (mergeWork) whose ticket and description contain the typed text, for the
+// description fields' suggestions: newest first, leaving out the work already in the fields
+// and work whose project can't be picked any more.
+export function suggestWork(
+  work: readonly RecentWork[],
   typed: Work,
   pickable: (projectId: string | null) => boolean,
   limit = 8,
 ) {
   const text = typed.description.trim()
   const query = text.toLocaleLowerCase()
-  return recentWork(entries, Infinity)
+  return work
     .filter(
-      (e) =>
-        pickable(e.projectId) &&
-        `${e.ticket ?? ''} ${e.description}`.toLocaleLowerCase().includes(query) &&
-        !(e.description === text && e.ticket === typed.ticket && e.projectId === typed.projectId),
+      (w) =>
+        pickable(w.projectId) &&
+        `${w.ticket ?? ''} ${w.description}`.toLocaleLowerCase().includes(query) &&
+        !(w.description === text && w.ticket === typed.ticket && w.projectId === typed.projectId),
     )
     .slice(0, limit)
+}
+
+// The project of the newest work whose description is the typed one, trimmed and with case
+// ignored, among work whose project can be picked: null for work without a project, and
+// undefined when nothing matches.
+export function matchProject(
+  work: readonly RecentWork[],
+  description: string,
+  pickable: (projectId: string | null) => boolean,
+) {
+  const typed = description.trim().toLocaleLowerCase()
+  if (!typed) return undefined
+  return work.find((w) => pickable(w.projectId) && w.description.toLocaleLowerCase() === typed)
+    ?.projectId
 }
 
 // A new entry's default start: the end of today's last stopped entry in the zone, so

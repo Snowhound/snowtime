@@ -1,10 +1,11 @@
 // The timer: description with its ticket chip, project, the elapsed
 // time, and Start or Stop. While it runs, the fields edit the running entry, and the elapsed
 // time opens its start in the entry popover. The layouts share these controls and differ
-// only in classes.
+// only in classes. The remembered project is a draft, not a pick: a used description typed in
+// full replaces it (project-fill.ts).
 import PlayIcon from 'lucide-solid/icons/play'
 import SquareIcon from 'lucide-solid/icons/square'
-import { Show, createEffect, createSignal, on } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { Glass } from '~/components/scene/glass'
 import { Button } from '~/components/ui/button'
 import { runningMs } from '~/lib/calendar'
@@ -13,8 +14,10 @@ import type { Project } from '~/lib/queries/projects'
 import type { Settings } from '~/lib/queries/settings'
 import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
+import type { RecentWork } from '~/server/entries/entries.schemas'
 import { DescriptionCombobox } from './description-combobox'
-import { changedFields } from './entries'
+import { type Work, changedFields, mergeWork, recentTickets } from './entries'
+import { createProjectFill } from './project-fill'
 import { ProjectSelect } from './project-select'
 import type { Entry, RunningTimer } from './queries'
 import { TicketChip } from './ticket-chip'
@@ -66,8 +69,9 @@ export function TimerBar(props: {
   compact: boolean
   running: RunningTimer | null
   projects: readonly Project[]
-  // Stopped entries, for the description's suggestions.
+  // Stopped entries and the server's recent work, for the description's suggestions.
   entries: readonly Entry[]
+  recentWork: readonly RecentWork[]
   // The organization the running timer is in, when it isn't the active one. Entries
   // there are edited from that organization.
   elsewhere: string | null
@@ -81,6 +85,16 @@ export function TimerBar(props: {
 }) {
   const draft = createTicketDraft()
   const [projectId, setProjectId] = createSignal('')
+  // Whether the user picked a project for this timer, from starting it until it stops.
+  const [picked, setPicked] = createSignal(false)
+  const work = createMemo(() => mergeWork(props.entries, props.recentWork))
+  const fill = createProjectFill({
+    project: projectId,
+    setProject: setProjectId,
+    picked,
+    work,
+    projects: () => props.projects,
+  })
   let input: HTMLInputElement | undefined
 
   function storageKey() {
@@ -124,6 +138,10 @@ export function TimerBar(props: {
           props.running?.projectId,
         ] as const,
       ([id, text, ticket, project], previous) => {
+        // Starting keeps the project the description filled. Another timer, or none,
+        // starts a new edit.
+        if (previous?.[0] !== id) fill.keep()
+        if (previous?.[0] && previous[0] !== id) setPicked(false)
         if (id) {
           draft.reset(text ?? '', ticket ?? null)
           setProjectId(project ?? '')
@@ -150,25 +168,33 @@ export function TimerBar(props: {
     props.onStart(description, projectId() || null, ticket)
   }
 
-  function pick(entry: Entry) {
-    draft.reset(entry.description, entry.ticket)
-    setProjectId(entry.projectId ?? '')
-    rememberProject(entry.projectId ?? '')
+  function pick(work: Work) {
+    fill.keep()
+    draft.reset(work.description, work.ticket)
+    setProjectId(work.projectId ?? '')
+    rememberProject(work.projectId ?? '')
     if (props.running) {
       props.onUpdate({
-        description: entry.description,
-        ticket: entry.ticket,
-        projectId: entry.projectId,
+        description: work.description,
+        ticket: work.ticket,
+        projectId: work.projectId,
       })
     }
   }
 
-  // Commits what was typed; the running entry saves its description and ticket.
+  // Commits what was typed; the running entry saves its description and ticket, and the
+  // project the description filled.
   function saveDescription() {
     const committed = draft.commit()
     if (!props.running) return
-    const patch = changedFields(props.running, committed, ['description', 'ticket'])
-    if (patch) props.onUpdate(patch)
+    const patch = changedFields(props.running, { ...committed, projectId: projectId() || null }, [
+      'description',
+      'ticket',
+      'projectId',
+    ])
+    if (!patch) return
+    if (patch.projectId !== undefined) rememberProject(projectId())
+    props.onUpdate(patch)
   }
 
   function untick() {
@@ -229,11 +255,15 @@ export function TimerBar(props: {
                 )}
               </Show>
             }
-            entries={props.entries}
+            work={work()}
+            tickets={recentTickets(props.entries)}
             projects={props.projects}
             disabled={!!props.elsewhere}
             ref={(el) => (input = el)}
-            onChange={draft.setDescription}
+            onChange={(value) => {
+              draft.setDescription(value)
+              fill.typed(value)
+            }}
             onPick={pick}
             onAddTicket={(ticket) => {
               draft.addTicket(ticket)
@@ -257,6 +287,8 @@ export function TimerBar(props: {
             value={projectId()}
             disabled={!!props.elsewhere}
             onChange={(value) => {
+              setPicked(true)
+              fill.keep()
               setProjectId(value)
               rememberProject(value)
               if (props.running) props.onUpdate({ projectId: value || null })

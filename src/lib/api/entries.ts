@@ -7,6 +7,7 @@ import {
   Entry,
   type GetFirstEntryStartInput,
   type ListEntriesInput,
+  RecentWork,
   type UpdateEntryInput,
 } from '~/server/entries/entries.schemas'
 import { Timestamp } from '~/server/schemas'
@@ -20,6 +21,11 @@ function path(organizationId: string) {
 
 export function listEntries({ organizationId, ...range }: In<typeof ListEntriesInput>) {
   return request('GET', path(organizationId), range, v.array(Entry))
+}
+
+// The user's distinct work in the organization over the last 90 days, newest first.
+export function listRecentWork({ organizationId }: { organizationId: string }) {
+  return request('GET', `${path(organizationId)}/recent-work`, undefined, v.array(RecentWork))
 }
 
 export function getFirstEntryStart({

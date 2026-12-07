@@ -1,10 +1,10 @@
-// The description field of the timer bar and the entry popover: a
-// text field that lists recent work under it, following the WAI-ARIA combobox pattern. The
-// list opens on focus and typing; arrows move through it, Enter or a click picks, and Escape
-// closes only the list. Picking fills in the description, the ticket, and the project; typing
-// never changes the project. The entry's ticket chip sits at the end of the field, which is
-// drawn as one input around both. Kobalte's Combobox isn't used: it has no controlled input
-// value and clears or resets free text on Escape and blur.
+// The description field of the timer bar and the entry popover: a text field that lists
+// recent work (mergeWork) under it, following the WAI-ARIA combobox pattern. The list opens
+// on focus and typing; arrows move through it, Enter or a click picks, and Escape closes only
+// the list. Picking fills in the description, the ticket, and the project; a description
+// typed in full can fill the project too (project-fill.ts). The entry's ticket chip sits at
+// the end of the field, which is drawn as one input around both. Kobalte's Combobox isn't
+// used: it has no controlled input value and clears or resets free text on Escape and blur.
 import { For, Show, createMemo, createSignal, createUniqueId } from 'solid-js'
 import type { JSX } from 'solid-js'
 import { ProjectDot } from '~/components/project-dot'
@@ -13,9 +13,9 @@ import { TextField, TextFieldInput, TextFieldLabel } from '~/components/ui/text-
 import type { Project } from '~/lib/queries/projects'
 import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
-import { recentTickets, suggestWork } from './entries'
+import type { RecentWork } from '~/server/entries/entries.schemas'
+import { type Work, canPick, suggestWork } from './entries'
 import { IssuePicker } from './issue-picker'
-import type { Entry } from './queries'
 import { TicketLabel } from './ticket-chip'
 
 export function DescriptionCombobox(props: {
@@ -31,12 +31,15 @@ export function DescriptionCombobox(props: {
   ticket: string | null
   // The ticket's chip, at the end of the field.
   chip?: JSX.Element
-  entries: readonly Entry[]
+  // The work to suggest, newest first.
+  work: readonly RecentWork[]
+  // The issue picker's recent issues.
+  tickets: readonly string[]
   projects: readonly Project[]
   disabled?: boolean
   ref?: (input: HTMLInputElement) => void
   onChange: (value: string) => void
-  onPick: (entry: Entry) => void
+  onPick: (work: Work) => void
   onAddTicket: (ticket: string) => void
   onBlur?: () => void
   // Keys the list doesn't take, such as Enter with nothing highlighted.
@@ -56,16 +59,11 @@ export function DescriptionCombobox(props: {
     setIssueOpen(true)
   }
 
-  function pickable(projectId: string | null) {
-    if (!projectId) return true
-    const project = props.projects.find((p) => p.id === projectId)
-    return !!project && !project.archivedAt
-  }
   const items = createMemo(() =>
     suggestWork(
-      props.entries,
+      props.work,
       { description: props.value, projectId: props.projectId || null, ticket: props.ticket },
-      pickable,
+      (projectId) => canPick(props.projects, projectId),
     ),
   )
   function shown() {
@@ -80,9 +78,9 @@ export function DescriptionCombobox(props: {
     setOpen(false)
     setActive(-1)
   }
-  function pick(entry: Entry) {
+  function pick(work: Work) {
     close()
-    props.onPick(entry)
+    props.onPick(work)
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -189,15 +187,15 @@ export function DescriptionCombobox(props: {
             class="max-h-72 overflow-y-auto"
           >
             <For each={items()}>
-              {(entry, index) => (
+              {(work, index) => (
                 <Suggestion
                   id={`${listId}-${index()}`}
-                  entry={entry}
+                  work={work}
                   query={props.value.trim()}
-                  project={props.projects.find((p) => p.id === entry.projectId)}
+                  project={props.projects.find((p) => p.id === work.projectId)}
                   active={active() === index()}
                   onHover={() => setActive(index())}
-                  onPick={() => pick(entry)}
+                  onPick={() => pick(work)}
                 />
               )}
             </For>
@@ -220,7 +218,7 @@ export function DescriptionCombobox(props: {
       <IssuePicker
         open={issueOpen()}
         anchor={field()}
-        tickets={recentTickets(props.entries)}
+        tickets={props.tickets}
         returnFocus={() => {
           quietFocus = true
           return input
@@ -234,7 +232,7 @@ export function DescriptionCombobox(props: {
 
 function Suggestion(props: {
   id: string
-  entry: Entry
+  work: Work
   query: string
   project: Project | undefined
   active: boolean
@@ -252,9 +250,9 @@ function Suggestion(props: {
     >
       <Show when={props.project}>{(p) => <ProjectDot color={p().color} />}</Show>
       <span class="min-w-0 flex-1 truncate">
-        <Highlight text={props.entry.description} query={props.query} />
+        <Highlight text={props.work.description} query={props.query} />
       </span>
-      <Show when={props.entry.ticket}>
+      <Show when={props.work.ticket}>
         {(ticket) => (
           <TicketLabel>
             <Highlight text={ticket()} query={props.query} />

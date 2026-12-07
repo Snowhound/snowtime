@@ -40,7 +40,7 @@ import { useQuery } from '~/lib/queries/use-query'
 import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
-import type { UpdateEntryInput } from '~/server/entries/entries.schemas'
+import type { RecentWork, UpdateEntryInput } from '~/server/entries/entries.schemas'
 import { changedFields, entryLabel, lastEnded } from '../entries'
 import { EntryPopover, type EntryPopoverTarget, type EntryPopoverValues } from '../entry-popover'
 import {
@@ -130,6 +130,8 @@ export function TimerCalendar(props: {
   running: RunningTimer | null
   // Recent stopped entries, for the popover's suggestions and a new entry's project.
   recent: readonly StoppedEntry[]
+  // The server's recent work, for the popover's suggestions.
+  recentWork: readonly RecentWork[]
   issueLinks: string | null
   controls: (controls: CalendarControls) => void
 }) {
@@ -1116,6 +1118,7 @@ export function TimerCalendar(props: {
         weekStart={weekStart()}
         projects={props.projects}
         entries={props.recent}
+        recentWork={props.recentWork}
         issueLinks={props.issueLinks}
         owner={{ organizationId: props.organizationId, userId: props.userId }}
         region={userRegion(props.settings)}

@@ -25,10 +25,18 @@ import { formatHours } from '~/lib/format'
 import type { Region } from '~/lib/holidays/holidays'
 import type { Project } from '~/lib/queries/projects'
 import { m } from '~/paraglide/messages.js'
-import { MAX_BATCH_ENTRIES } from '~/server/entries/entries.schemas'
+import { MAX_BATCH_ENTRIES, type RecentWork } from '~/server/entries/entries.schemas'
 import { DescriptionCombobox } from './description-combobox'
 import { durationErrorMessage, formatDurationInput, parseDuration } from './duration-input'
-import { type EntryFormError, lastEndToday, readEntryTimes, readStart } from './entries'
+import {
+  type EntryFormError,
+  lastEndToday,
+  mergeWork,
+  readEntryTimes,
+  readStart,
+  recentTickets,
+} from './entries'
+import { createProjectFill } from './project-fill'
 import { ProjectSelect } from './project-select'
 import type { Entry, StoppedEntry } from './queries'
 import { type Pattern, copyTimes } from './repeat/repeat-days'
@@ -72,6 +80,8 @@ interface FormValues {
   description: string
   ticket: string | null
   projectId: string
+  // Whether the user picked the project in this edit, which a typed description then keeps.
+  projectPicked: boolean
   date: IsoDate
   start: string
   end: string
@@ -117,6 +127,8 @@ export function EntryPopover(props: {
   projects: readonly Project[]
   // Stopped entries, for the description's suggestions and a new entry's start.
   entries: readonly Entry[]
+  // The server's recent work, for the description's suggestions.
+  recentWork: readonly RecentWork[]
   // The organization's Issue links setting, for the chip.
   issueLinks: string | null
   // Whose entries Repeat checks for days that already have the entry.
@@ -204,6 +216,7 @@ export function EntryPopover(props: {
               weekStart={props.weekStart}
               projects={props.projects}
               entries={props.entries}
+              recentWork={props.recentWork}
               issueLinks={props.issueLinks}
               owner={props.owner}
               region={props.region}
@@ -233,6 +246,7 @@ function EntryForm(props: {
   weekStart: WeekStart
   projects: readonly Project[]
   entries: readonly Entry[]
+  recentWork: readonly RecentWork[]
   issueLinks: string | null
   owner: { organizationId: string; userId: string }
   region: Region
@@ -276,6 +290,7 @@ function EntryForm(props: {
       description: entry?.description ?? slot?.description ?? '',
       ticket: entry?.ticket ?? slot?.ticket ?? null,
       projectId: opened?.projectId ?? '',
+      projectPicked: false,
       date: localDate(opened?.startedAt.getTime() ?? Date.now(), props.zone),
       start: opened
         ? localTime(opened.startedAt.getTime(), props.zone)
@@ -413,6 +428,15 @@ function EntryForm(props: {
   })
   let descriptionInput: HTMLInputElement | undefined
 
+  const work = createMemo(() => mergeWork(props.entries, props.recentWork))
+  const fill = createProjectFill({
+    project: () => form.state.values.projectId,
+    setProject: (projectId) => form.setFieldValue('projectId', projectId),
+    picked: () => form.state.values.projectPicked,
+    work,
+    projects: () => props.projects,
+  })
+
   function untickTicket() {
     const turned = ticketDraft.untick()
     if (turned) caretAfterKey(descriptionInput, turned)
@@ -467,13 +491,18 @@ function EntryForm(props: {
                 )}
               </Show>
             }
-            entries={props.entries}
+            work={work()}
+            tickets={recentTickets(props.entries)}
             projects={props.projects}
             ref={(el) => (descriptionInput = el)}
-            onChange={field().handleChange}
+            onChange={(value) => {
+              field().handleChange(value)
+              fill.typed(value)
+            }}
             onBlur={ticketDraft.commit}
             onAddTicket={(ticket) => ticketDraft.addTicket(ticket)}
             onPick={(picked) => {
+              fill.keep()
               ticketDraft.reset(picked.description, picked.ticket)
               form.setFieldValue('projectId', picked.projectId ?? '')
             }}
@@ -488,7 +517,11 @@ function EntryForm(props: {
             label={m.timer_project()}
             projects={props.projects}
             value={field().state.value}
-            onChange={field().handleChange}
+            onChange={(value) => {
+              fill.keep()
+              form.setFieldValue('projectPicked', true)
+              field().handleChange(value)
+            }}
           />
         )}
       </form.Field>

@@ -143,3 +143,16 @@ export const Entry = v.object({
   calendarEvent: v.nullable(v.string()),
 })
 export type Entry = v.InferOutput<typeof Entry>
+
+// How far back listRecentWork reads, and the most work it answers.
+export const RECENT_WORK_DAYS = 90
+export const MAX_RECENT_WORK = 200
+
+// One distinct work of the user's, and when an entry of it last started.
+export const RecentWork = v.object({
+  description: v.string(),
+  ticket: v.nullable(v.string()),
+  projectId: v.nullable(v.string()),
+  lastUsedAt: Timestamp,
+})
+export type RecentWork = v.InferOutput<typeof RecentWork>

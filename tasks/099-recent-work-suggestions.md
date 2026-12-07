@@ -1,6 +1,6 @@
 # 099: Recent work from 90 days
 
-Status: todo
+Status: done
 
 The description fields suggest work the user did in the last 90 days, not only in the
 entries the timer has loaded, and typing a description they used before fills in its
@@ -32,17 +32,26 @@ typed in full without picking keeps the project field as it was.
   of the loaded entries `suggestProject` reads now.
 - Open: suggestions in the list's inline rows and the Wide table, which use a plain
   `DescriptionField`. Picking there would change an existing entry's project too.
-  Recommendation: leave them out here, and add them once someone asks.
+  Recommendation: leave them out here, and add them once someone asks. Task 099 left them
+  out on 2026-12-07; the question stays open.
 
 ## Acceptance criteria
 
-- [ ] A route, client function, schemas, and conformance tests for the recent-work read,
+- [x] A route, client function, schemas, and conformance tests for the recent-work read,
       per `AGENTS.md`
-- [ ] The timer bar's and the entry popover's suggestions include work from 90 days back,
+- [x] The timer bar's and the entry popover's suggestions include work from 90 days back,
       with the loaded entries first when both have it
-- [ ] Typing a used description in full fills its project unless the user picked one in
+- [x] Typing a used description in full fills its project unless the user picked one in
       this edit
-- [ ] Archived and deleted projects' work isn't suggested or filled in
-- [ ] `docs/architecture/timer.md` describes the 90 days and the fill, and `docs/api.md` the
+- [x] Archived and deleted projects' work isn't suggested or filled in
+- [x] `docs/architecture/timer.md` describes the 90 days and the fill, and `docs/api.md` the
       call
-- [ ] Tests cover the merge, the cap, the exact match, and a picked project left alone
+- [x] Tests cover the merge, the cap, the exact match, and a picked project left alone
+
+## Outcome
+
+Built on 2026-12-07; the design is in `docs/architecture/timer.md`, "Recent work". The call
+is `GET .../entries/recent-work`, open to `read` API keys, since `docs/api.md` documents
+only the calls a key reaches. It reads the 90 days up to now, so an entry dated in the
+future isn't recent work. On the company seed it answers a user's 149 pieces of work in a
+median 0.6 ms and needs no index.

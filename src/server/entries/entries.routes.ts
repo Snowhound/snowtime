@@ -13,6 +13,7 @@ import * as entries from './entries.server'
 
 export const entryRoutes = new Hono<OrganizationEnv>()
   .get('/entries', keys, input(ListEntriesInput), (c) => run(c, entries.listEntries))
+  .get('/entries/recent-work', keys, (c) => run(c, entries.listRecentWork))
   .get('/entries/first-start', input(GetFirstEntryStartInput), (c) =>
     run(c, entries.getFirstEntryStart),
   )
