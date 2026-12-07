@@ -4,8 +4,8 @@ A user connects a Google account, picks which of its calendars to show, and logs
 events as time entries (task 097). The product decisions, the provider-neutral design, the
 data model, and why calendar access is its own connection are in the
 [task README](../../tasks/097-calendar-integration/README.md#decisions). This page records
-how the connection and logging work (subtask 02, 2026-11-03), and hiding events (subtask
-06, 2026-12-07).
+how the connection and logging work (subtask 02, 2026-11-03), hiding events (subtask 06,
+2026-12-07), and the Events popover's filters (subtask 07, 2026-12-07).
 
 ## Connecting
 
@@ -54,6 +54,15 @@ organization does. The week calendar draws a logged event as its entry only. The
 shows a started meeting that isn't logged, or whose entry was deleted, as a row among its
 day's entries (Bar and Focus layouts; Table shows none).
 
+An event's `guests` says whether someone besides the user is invited. The Google adapter
+sets it when `attendees` lists someone who isn't the user's own calendar (`self`) or a room
+(`resource`), or when Google marks the list shortened (`attendeesOmitted`); `events.list`
+asks for those three fields. An event without guests is time the user blocked for
+themselves, such as focus time; a Workspace calendar showed a Google Task with a time as
+focus time, shown as free, without guests (2026-12-07), though what `events.list` returns
+for one is open (see "Filters"). The popover says "Only you, no guests" for a timed event
+or focus time without guests, in place of the user's answer.
+
 ## Logging
 
 Logging is `createEntries`, whose entries each carry their own description, ticket,
@@ -100,8 +109,9 @@ keys.
   as itself from one hidden with its series), so a view that shows hidden events (subtask
   07's Hidden events) needs no second read.
 - A hidden event isn't drawn in the week calendar or the list and isn't listed in Log
-  meetings. `skipReason` gives it the `hidden` reason, so auto-track (subtask 04) leaves it
-  out. Logging it by hand from its popover still works where it shows.
+  meetings, unless Hidden events is on (see "Filters"). `skipReason` gives it the `hidden`
+  reason, ready for auto-track (subtask 04) to leave it out. Logging it by hand from its
+  popover still works where it shows.
 - The popover's Hide hides a one-off at once; for a series it asks for **This meeting** or
   **Every meeting in the series**. A hidden event's popover says so and offers **Show
   again**. In the list, a meeting's row has a Hide icon button after Log, and the hidden
@@ -110,3 +120,49 @@ keys.
   acted, as logging's does: the calendar's status line, or the list's row.
 - Hiding and showing update every cached read of events at once, in each organization, and
   read the events again after.
+
+## Filters
+
+The Events popover, in the calendar's toolbar and the Timer page's header in the list,
+turns kinds of event off (design: `prototypes/calendar-hiding.html`). Its four switches are
+user settings in `user_settings`, saved at once like the View popover's:
+
+| Setting               | Column                       | Default | Off leaves out                             |
+| --------------------- | ---------------------------- | ------- | ------------------------------------------ |
+| Show calendar events  | `show_calendar_events`       | on      | every event, in the calendar and the list  |
+| Events without guests | `show_events_without_guests` | on      | timed events and focus time without guests |
+| Declined events       | `show_declined_events`       | off     | events the user declined                   |
+| Hidden events         | `show_hidden_events`         | off     | the events the user hid                    |
+
+- All-day events, out of office, and working locations frame the day rather than fill it,
+  so Events without guests keeps them; only hiding removes one. Declined events is off by
+  default, so declined events that showed before the setting existed no longer do; the
+  approved design chose that.
+- `leftOut` in `src/features/timer/meetings/meetings.ts` gives the reason a switch leaves an
+  event out, and `createMeetingState().shownEvents()` draws the rest. The filters run on the
+  client: `listCalendarEvents` answers every event of the shown calendars, hidden ones
+  included, so turning a switch needs no second read.
+- Hidden events on draws hidden events faded and in italics, with an eye-off icon in place
+  of their kind's, so their popover can show them again. The list leaves hidden events out
+  either way, because its rows ask the user to log.
+- The button names how many events of the week the switches leave out, "Events · 25 not
+  shown", so a filter isn't forgotten: in the calendar, the shown week; in the list, this
+  week up to today, the part it shows. With Show calendar events off it counts every event.
+  Events already logged here don't count. Below 640 px in the calendar's toolbar, and in
+  the header with Compact buttons, the button shows only its icon and the count.
+- Log meetings lists what the calendar would show, so the guests, declined, and hidden
+  switches apply there too, and names what they leave out of its range: "Not listed, as in
+  your calendar: 3 hidden events." Show calendar events doesn't apply, since the user opened
+  the dialog to log.
+- `skipReason` gives an event the `without_guests` reason while Events without guests is
+  off, so what the calendar leaves out isn't logged behind the user's back either. The rule
+  is ready for auto-track (subtask 04), which isn't built yet.
+
+Open: whether Google marks a timed task apart from focus time the user booked. The
+`eventType` values are `default`, `birthday`, `focusTime`, `fromGmail`, `outOfOffice`, and
+`workingLocation`, and the Events resource names no field for tasks
+([Events reference](https://developers.google.com/workspace/calendar/api/v3/reference/events),
+[Event types](https://developers.google.com/workspace/calendar/api/guides/event-types)); the
+Tasks API keeps tasks apart. A free event without guests can also be a focus session the
+user booked, so Events without guests names what Snowtime can tell, and there is no Tasks
+switch until live data settles it (task 097.07 lists the comparison).

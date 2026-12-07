@@ -206,7 +206,10 @@ it. Reports' totals copy as well.
   user across devices: time zone, week start, language (`locale`), theme, timer layout,
   whether the summary shows, compact entry rows (`compact_rows`), compact header buttons
   (`compact_buttons`), the Wide page setting (`wide_timer`), the Timer page's view and the
-  calendar's weekend (`timer_view`, `calendar_weekend`; see "Timer calendar"), the app icon
+  calendar's weekend (`timer_view`, `calendar_weekend`; see "Timer calendar"), which
+  calendar events show (`show_calendar_events`, `show_events_without_guests`,
+  `show_declined_events`, `show_hidden_events`; "Filters" in [calendar.md](calendar.md)),
+  the app icon
   (`app_icon`, the header mark and favicon), the seasonal scene (`scene_collection`,
   `scene_pin`, `scene_background`, `scene_strength`, `surfaces`, `scene_weather`, `scene_intro`,
   `scene_tagline`), and
@@ -238,8 +241,8 @@ it. Reports' totals copy as well.
   passes it to Paraglide, which sets the cookie, and renders the page again.
 - The app validates the text values (`src/server/settings/settings.schemas.ts`); their columns
   have no `CHECK`, so adding a value needs no table rebuild. The booleans (`show_summary`,
-  `compact_rows`, `compact_buttons`, `wide_timer`, `calendar_weekend`, and the scene's switches)
-  keep the usual 0/1 `CHECK`.
+  `compact_rows`, `compact_buttons`, `wide_timer`, `calendar_weekend`, the event filters, and the
+  scene's switches) keep the usual 0/1 `CHECK`.
 - Compact buttons (`compact_buttons`, off by default) shows only the icons of the Timer
   header's List, Calendar, and Add entry, with tooltips that name them. Off, they keep their
   labels.

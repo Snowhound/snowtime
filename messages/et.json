@@ -580,6 +580,40 @@
   "meeting_hid_row": "Peidetud „{title}“.",
   "meeting_hid_row_series": "Peidetud sarja „{title}“ kõik koosolekud.",
   "meeting_hide_rest": "Peida sarja kõik koosolekud",
+  "events_button": "Sündmused",
+  "events_not_shown": "· {count} näitamata",
+  "events_button_label": "Sündmused, {count} näitamata",
+  "events_title": "Kalendri sündmused",
+  "events_show": "Näita kalendri sündmusi",
+  "events_without_guests": "Külalisteta sündmused",
+  "events_without_guests_hint": "Enda jaoks kinni pandud aeg, fookusaeg ja kellaajaga ülesanded",
+  "events_declined": "Sündmused, millest keeldusid",
+  "events_hidden": "Peidetud sündmused",
+  "events_hidden_hint": "Sel nädalal peitsid {list}. Lülita see sisse, et näha neid tuhmilt ja neid uuesti näidata.",
+  "events_hidden_none": "Sel nädalal pole sa midagi peitnud.",
+  "events_hidden_meetings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} koosoleku",
+        "countPlural=*": "{count} koosolekut"
+      }
+    }
+  ],
+  "events_hidden_series": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} sarja",
+        "countPlural=*": "{count} sarja"
+      }
+    }
+  ],
+  "events_settings_link": "Kalendrid seadetes",
+  "meeting_no_guests": "Ainult sina, külalisi pole",
+  "meeting_hidden_label": "{label}, peidetud",
   "meetings_reconnect": "Su kalender vajab uuesti ühendamist, seega selle koosolekuid ei näidata. Su kandeid see ei mõjuta.",
   "log_meetings": "Pane koosolekud kirja",
   "log_meetings_description": "Märgitud koosolekutest saavad kanded. Koosolekud, mis pole veel alanud või millest keeldusid, on alguses märkimata. Terve päeva sündmuse märkimisel pannakse kirja {hours} h algusega {time}.",
@@ -596,6 +630,38 @@
   "log_skip_declined": "Sa keeldusid",
   "log_skip_focus_time": "Fookusaeg, mitte koosolek",
   "log_skip_hidden": "Sa peitsid selle",
+  "log_skip_without_guests": "Külalisi pole",
+  "log_not_listed": "Loendis pole, nagu su kalendris: {list}. Muuda seda menüüs Sündmused.",
+  "log_not_listed_hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} peidetud sündmus",
+        "countPlural=*": "{count} peidetud sündmust"
+      }
+    }
+  ],
+  "log_not_listed_without_guests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} külalisteta sündmus",
+        "countPlural=*": "{count} külalisteta sündmust"
+      }
+    }
+  ],
+  "log_not_listed_declined": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} sündmus, millest keeldusid",
+        "countPlural=*": "{count} sündmust, millest keeldusid"
+      }
+    }
+  ],
   "log_project_for": "Koosoleku „{title}“ projekt",
   "log_checked": "{count} märgitud, kokku {hours}.",
   "log_none_checked": "Ükski koosolek pole märgitud.",

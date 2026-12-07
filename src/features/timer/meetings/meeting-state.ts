@@ -8,7 +8,14 @@ import { calendarsQuery } from '~/lib/queries/calendar'
 import { useQuery } from '~/lib/queries/use-query'
 import { type CalendarEvent, hiddenAs } from '~/server/calendar/calendar.schemas'
 import type { Entry } from '../queries'
-import { connectionNeedsReconnect, dayLogs, logState, timedLog } from './meetings'
+import {
+  type EventFilters,
+  connectionNeedsReconnect,
+  dayLogs,
+  leftOut,
+  logState,
+  timedLog,
+} from './meetings'
 import { calendarEventsQuery, useHideCalendarEvent, useShowCalendarEvent } from './queries'
 
 export function createMeetingState(props: {
@@ -18,6 +25,7 @@ export function createMeetingState(props: {
   entries: () => readonly Entry[]
   zone: () => string
   region: () => Region
+  filters: () => EventFilters
 }) {
   const calendars = useQuery(() => calendarsQuery)
   function connected() {
@@ -39,9 +47,38 @@ export function createMeetingState(props: {
   function hiddenAsOf(event: CalendarEvent) {
     return hiddenAs(event, hidden())
   }
-  // The events drawn: those the user hasn't hidden.
+  // The events drawn: none with Show calendar events off, else those the Events popover's
+  // switches keep. Hidden events, with their switch on, are drawn faded to show again.
   function shownEvents() {
-    return connected() ? (events.data?.events ?? []).filter((e) => !hiddenAsOf(e)) : []
+    if (!connected() || !props.filters().showCalendarEvents) return []
+    return (events.data?.events ?? []).filter((e) => !leftOut(e, hidden(), props.filters()))
+  }
+  // The events of a range not logged here, as the calendar would draw them.
+  function eventsIn(range: Range) {
+    if (!connected()) return []
+    return (events.data?.events ?? []).filter(
+      (e) =>
+        e.startedAt.getTime() < range.to &&
+        e.stoppedAt.getTime() > range.from &&
+        stateOf(e.key) !== 'here',
+    )
+  }
+  // How many events of a range the Events popover leaves out, for its button.
+  function leftOutIn(range: Range) {
+    const all = eventsIn(range)
+    if (!props.filters().showCalendarEvents) return all.length
+    return all.filter((e) => leftOut(e, hidden(), props.filters())).length
+  }
+  // What the user hid in a range: occurrences, and series by their key.
+  function hiddenIn(range: Range) {
+    let events = 0
+    const series = new Set<string>()
+    for (const e of eventsIn(range)) {
+      const as = hiddenAsOf(e)
+      if (as === 'series') series.add(e.seriesKey!)
+      else if (as === 'event') events++
+    }
+    return { events, series: series.size }
   }
   function loggablesOf(event: CalendarEvent) {
     return event.allDay ? dayLogs(event, props.zone(), props.region()) : [timedLog(event)]
@@ -87,6 +124,8 @@ export function createMeetingState(props: {
     hide,
     show,
     shownEvents,
+    leftOutIn,
+    hiddenIn,
     loggablesOf,
     sourceOf,
     dotOf,

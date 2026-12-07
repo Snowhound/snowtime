@@ -580,6 +580,40 @@
   "meeting_hid_row": "Hid “{title}”.",
   "meeting_hid_row_series": "Hid every meeting in “{title}”.",
   "meeting_hide_rest": "Hide every meeting in the series",
+  "events_button": "Events",
+  "events_not_shown": "· {count} not shown",
+  "events_button_label": "Events, {count} not shown",
+  "events_title": "Calendar events",
+  "events_show": "Show calendar events",
+  "events_without_guests": "Events without guests",
+  "events_without_guests_hint": "Time you blocked for yourself, focus time, and tasks with a time",
+  "events_declined": "Declined events",
+  "events_hidden": "Hidden events",
+  "events_hidden_hint": "This week you hid {list}. Turn this on to see them faded and show them again.",
+  "events_hidden_none": "You haven't hidden anything this week.",
+  "events_hidden_meetings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} meeting",
+        "countPlural=*": "{count} meetings"
+      }
+    }
+  ],
+  "events_hidden_series": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} series",
+        "countPlural=*": "{count} series"
+      }
+    }
+  ],
+  "events_settings_link": "Calendars in Settings",
+  "meeting_no_guests": "Only you, no guests",
+  "meeting_hidden_label": "{label}, hidden",
   "meetings_reconnect": "Your calendar needs reconnecting, so its meetings aren't shown. Your entries aren't affected.",
   "log_meetings": "Log meetings",
   "log_meetings_description": "Checked meetings become entries. Meetings that haven't started, and those you declined, start unchecked. An all-day event logs as {hours} h from {time} when you check it.",
@@ -596,6 +630,38 @@
   "log_skip_declined": "You declined it",
   "log_skip_focus_time": "Focus time, not a meeting",
   "log_skip_hidden": "You hid it",
+  "log_skip_without_guests": "No guests",
+  "log_not_listed": "Not listed, as in your calendar: {list}. Change this under Events.",
+  "log_not_listed_hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} hidden event",
+        "countPlural=*": "{count} hidden events"
+      }
+    }
+  ],
+  "log_not_listed_without_guests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} event without guests",
+        "countPlural=*": "{count} events without guests"
+      }
+    }
+  ],
+  "log_not_listed_declined": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} declined event",
+        "countPlural=*": "{count} declined events"
+      }
+    }
+  ],
   "log_project_for": "Project for {title}",
   "log_checked": "{count} checked, {hours} in all.",
   "log_none_checked": "No meetings checked.",

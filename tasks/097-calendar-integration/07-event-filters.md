@@ -1,6 +1,6 @@
 # 097.07: Event filters
 
-Status: todo
+Status: done
 
 An Events popover in the calendar's toolbar and the list's header lets the user turn off
 kinds of event: all of them, those without guests, declined ones, and hidden ones. The
@@ -18,25 +18,62 @@ Workspace calendar passes a timed task as focus time, shown as free, without gue
   Declined events off by default changes what users see today; the prototype chose it.
 - **What each leaves out.** Events without guests off leaves out timed events and focus time
   without guests; all-day events, out of office, and working locations stay, since they
-  frame the day. Auto-track skips what this switch leaves out. Hidden events on draws hidden
+  frame the day. Auto-track skips what this switch leaves out: `skipReason` answers
+  `without_guests`, ready for 097.04, which isn't built yet. Hidden events on draws hidden
   events (097.06) faded, in italics, with an eye-off icon; the list leaves them out either
   way.
 - **The button** names how many of the week's events it leaves out, "Events · 25 not shown",
   so a filter isn't forgotten.
 - **Log meetings** lists what the calendar shows and names what it leaves out: "Not listed,
   as in your calendar: 3 hidden events."
-- Open: whether Google marks a task apart from focus time the user booked. Compare both raw
-  events before building; if a field tells them apart, the adapter maps tasks to their own
-  kind, and the popover gets a Tasks switch.
+- Open: whether Google marks a task apart from focus time the user booked. Decided on
+  2026-12-07 to build the four switches only, with no Tasks switch. Google's `eventType`
+  values are `default`, `birthday`, `focusTime`, `fromGmail`, `outOfOffice`, and
+  `workingLocation`; the Events resource names no field for tasks, and `source` is a URL
+  only the creator sees
+  ([Events reference](https://developers.google.com/workspace/calendar/api/v3/reference/events),
+  [Event types](https://developers.google.com/workspace/calendar/api/guides/event-types)).
+  The Tasks API keeps tasks apart, so the docs don't say what `events.list` returns for a
+  timed task on a Workspace calendar, and a free event without guests can be a focus
+  session the user booked. Still to do, with the maintainer's live data: create one timed
+  task and one focus session booked by hand on the same calendar, and read both with
+  `events.list` without the adapter's `eventTypes` and `fields` (either can hide a
+  difference). If the task is absent, that answers it for that calendar. If both appear,
+  look for a documented field that tells them apart before adding a Tasks switch.
+
+## Outcome
+
+Built on 2026-12-07. Migration `20261207163955_add_user_settings_event_filters` adds
+`show_calendar_events`, `show_events_without_guests`, `show_declined_events`, and
+`show_hidden_events` to `user_settings`. `docs/architecture/calendar.md` ("Filters")
+describes them.
+
+- In the list, the Events button sits in the Timer page's header beside View settings,
+  since the list has no header of its own; it counts this week up to today. Where the
+  header doesn't fit, it and View settings wrap together under it (390 px).
+- Below 640 px, the calendar toolbar's button shows only its icon and the count, so the
+  toolbar keeps Log meetings and Weekend on one row. With Compact buttons, the header's does
+  the same, named by a tooltip.
+- The popover links to "Calendars in Settings", not "Calendars and auto-track", since
+  auto-track isn't built.
+- The Hidden events hint counts what the user hid this week, as the API answers only the
+  read range's hidden keys.
+
+Checked on 2026-12-07 in Chrome (Playwright) against the dev app as Mia Engineer with a
+fake calendar, at 1440 and 390 px, light and dark: each switch in the calendar and the
+list, the button's count, Log meetings' not-listed line, Show again of a meeting and of a
+series with Hidden events on (also after a reload), "Only you, no guests", and the
+settings after a reload, with no browser errors and no sideways scrolling.
 
 ## Acceptance criteria
 
-- [ ] The adapter sets `guests`, with a test
-- [ ] A migration adds the four settings, and the datamodel shows them
-- [ ] The Events popover switches each, in the calendar's toolbar and the list's header, and
+- [x] The adapter sets `guests`, with a test
+- [x] A migration adds the four settings, and the datamodel shows them
+- [x] The Events popover switches each, in the calendar's toolbar and the list's header, and
       its button counts what the week leaves out
-- [ ] Each switch leaves out what it names in the calendar and Log meetings, which says what
+- [x] Each switch leaves out what it names in the calendar and Log meetings, which says what
       it left out
-- [ ] Auto-track skips events without guests while that switch is off
-- [ ] `docs/architecture/calendar.md` describes the filters
-- [ ] Tests cover each filter, the context events kept, and the count
+- [x] Auto-track skips events without guests while that switch is off (`skipReason`, which
+      097.04 inherits)
+- [x] `docs/architecture/calendar.md` describes the filters
+- [x] Tests cover each filter, the context events kept, and the count

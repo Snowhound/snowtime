@@ -22,7 +22,7 @@ export const GOOGLE_CALENDAR_SCOPES = [
 
 // The fields events.list sends, so an answer carries nothing the mapping doesn't read.
 const EVENT_FIELDS =
-  'nextPageToken,items(id,status,summary,start,end,recurringEventId,transparency,eventType,organizer(self),attendees(self,responseStatus))'
+  'nextPageToken,items(id,status,summary,start,end,recurringEventId,transparency,eventType,organizer(self),attendees(self,resource,responseStatus),attendeesOmitted)'
 
 interface GoogleTime {
   date?: string
@@ -39,7 +39,8 @@ export interface GoogleEvent {
   transparency?: string
   eventType?: string
   organizer?: { self?: boolean }
-  attendees?: { self?: boolean; responseStatus?: string }[]
+  attendees?: { self?: boolean; resource?: boolean; responseStatus?: string }[]
+  attendeesOmitted?: boolean
 }
 
 interface GoogleCalendarListEntry {
@@ -76,6 +77,13 @@ function response(event: GoogleEvent): CalendarEvent['response'] {
   return RESPONSES[self.responseStatus ?? ''] ?? 'none'
 }
 
+// Someone besides the user is invited: an attendee that isn't the user's own calendar or a
+// room. A list Google shortened has others in it.
+function guests(event: GoogleEvent) {
+  if (event.attendeesOmitted) return true
+  return !!event.attendees?.some((a) => !a.self && !a.resource)
+}
+
 function instant(time: GoogleTime, timeZone: string) {
   return time.dateTime ? new Date(time.dateTime) : new Date(startOfDay(time.date!, timeZone))
 }
@@ -106,6 +114,7 @@ export function mapEvent(
     free: event.transparency === 'transparent',
     response: response(event),
     kind,
+    guests: guests(event),
   }
 }
 

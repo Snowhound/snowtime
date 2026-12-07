@@ -889,6 +889,17 @@ summary,
 .cal-event[data-free] {
   opacity: 0.6;
 }
+/* An event the user hid, drawn only while Hidden events is on, so it can be shown again. */
+.cal-event[data-hidden],
+.cal-chip[data-hidden],
+.cal-away-label[data-hidden] {
+  opacity: 0.4;
+}
+.cal-event[data-hidden] .cal-event-title,
+.cal-chip[data-hidden],
+.cal-away-label[data-hidden] {
+  @apply italic;
+}
 /* Out of office: its hours greyed behind the entries, which still sit on top and can be added. */
 .cal-away {
   @apply pointer-events-none absolute inset-x-0;

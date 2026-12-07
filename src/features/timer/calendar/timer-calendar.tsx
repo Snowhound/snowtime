@@ -51,6 +51,7 @@ import {
   meetingTitle,
 } from '../meetings/event-block'
 import { EventPopover, type EventTarget, type HideScope } from '../meetings/event-popover'
+import { EventsPopover } from '../meetings/events-popover'
 import { type LogChoice, LogDialog } from '../meetings/log-dialog'
 import { createMeetingState } from '../meetings/meeting-state'
 import { suggestProject, workOf } from '../meetings/meetings'
@@ -235,6 +236,8 @@ export function TimerCalendar(props: {
     hiddenAsOf,
     hide,
     show,
+    leftOutIn,
+    hiddenIn,
   } = createMeetingState({
     get organizationId() {
       return props.organizationId
@@ -243,6 +246,7 @@ export function TimerCalendar(props: {
     entries,
     zone,
     region,
+    filters: () => props.settings,
   })
   const meetings = createMemo<MeetingItem[]>(() =>
     shownEvents()
@@ -979,6 +983,12 @@ export function TimerCalendar(props: {
         onDay={setDay}
         actions={
           <Show when={connected()}>
+            <EventsPopover
+              settings={props.settings}
+              leftOut={leftOutIn(range())}
+              hidden={hiddenIn(range())}
+              onError={failed}
+            />
             <Button
               variant="outline"
               size="sm"
@@ -1017,7 +1027,12 @@ export function TimerCalendar(props: {
             if (chip) openEvent(chip.dataset.event!, chip)
           }}
         >
-          <AllDayStrip columns={columns()} eventsOn={allDayOn} logged={allLogged} />
+          <AllDayStrip
+            columns={columns()}
+            eventsOn={allDayOn}
+            logged={allLogged}
+            hidden={(event) => !!hiddenAsOf(event)}
+          />
         </div>
       </Show>
       <div
@@ -1069,6 +1084,7 @@ export function TimerCalendar(props: {
                       top={away.top}
                       bottom={away.bottom}
                       formatTime={formatTime}
+                      hidden={!!hiddenAsOf(away.entry.event)}
                     />
                   )}
                 </For>
@@ -1092,6 +1108,9 @@ export function TimerCalendar(props: {
                                 (laidPiece() as Placed<MeetingItem>).entry.event.key
                               }
                               dot={dotOf((laidPiece() as Placed<MeetingItem>).entry.event)}
+                              hidden={
+                                !!hiddenAsOf((laidPiece() as Placed<MeetingItem>).entry.event)
+                              }
                             />
                           }
                         >
@@ -1198,6 +1217,7 @@ export function TimerCalendar(props: {
             now={now()}
             projects={props.projects}
             entryKeys={entryKeys()}
+            filters={props.settings}
             formatTime={formatTime}
             suggest={suggest}
             onLog={(choices) => {

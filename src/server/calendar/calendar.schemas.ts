@@ -44,7 +44,9 @@ const EVENT_RESPONSES = ['organizer', 'accepted', 'tentative', 'none', 'declined
 const EVENT_KINDS = ['event', 'out_of_office', 'working_location', 'focus_time'] as const
 
 // One occurrence: a recurring series arrives as its occurrences. An all-day event runs from
-// midnight of its first day to midnight after its last, in the user's time zone.
+// midnight of its first day to midnight after its last, in the user's time zone. `guests`:
+// someone besides the user is invited; without, the event is time the user blocked for
+// themselves.
 export const CalendarEvent = v.object({
   key: v.string(),
   seriesKey: v.nullable(v.string()),
@@ -56,6 +58,7 @@ export const CalendarEvent = v.object({
   free: v.boolean(),
   response: v.picklist(EVENT_RESPONSES),
   kind: v.picklist(EVENT_KINDS),
+  guests: v.boolean(),
 })
 export type CalendarEvent = v.InferOutput<typeof CalendarEvent>
 

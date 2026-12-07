@@ -1,14 +1,15 @@
 // A calendar meeting on the week grid (prototypes/calendar-events.html, the outline look): a
 // dashed frame beside the entries, gray, with icons for a series and focus time. Out of
 // office greys its hours behind the entries instead, and all-day events sit in a strip over
-// the grid.
+// the grid. With Hidden events on, an event the user hid is drawn faded and in italics, with an
+// eye-off icon, so it can be shown again (prototypes/calendar-hiding.html).
 import CalendarCheckIcon from 'lucide-solid/icons/calendar-check'
+import EyeOffIcon from 'lucide-solid/icons/eye-off'
 import HeadphonesIcon from 'lucide-solid/icons/headphones'
 import MapPinIcon from 'lucide-solid/icons/map-pin'
 import PlaneIcon from 'lucide-solid/icons/plane'
 import RepeatIcon from 'lucide-solid/icons/repeat'
 import { For, Show } from 'solid-js'
-import { cn } from '~/lib/utils'
 import { m } from '~/paraglide/messages.js'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
 import { HOUR_PX, formatRange } from '../calendar/calendar-block'
@@ -47,6 +48,7 @@ export function EventBlock(props: {
   open: boolean
   // The calendar's color, as a dot, when the user shows more than one.
   dot: string | null
+  hidden: boolean
 }) {
   function event() {
     return props.piece.entry.event
@@ -72,14 +74,19 @@ export function EventBlock(props: {
           )}
         </Show>
         <Show
-          when={event().kind === 'focus_time'}
-          fallback={
-            <Show when={event().seriesKey}>
-              <RepeatIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
-            </Show>
-          }
+          when={!props.hidden}
+          fallback={<EyeOffIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />}
         >
-          <HeadphonesIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
+          <Show
+            when={event().kind === 'focus_time'}
+            fallback={
+              <Show when={event().seriesKey}>
+                <RepeatIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
+              </Show>
+            }
+          >
+            <HeadphonesIcon class="size-3 shrink-0 opacity-75" aria-hidden="true" />
+          </Show>
         </Show>
       </>
     )
@@ -87,7 +94,8 @@ export function EventBlock(props: {
   function label() {
     const extra = note(event(), props.now)
     const text = m.meeting_label({ title: meetingTitle(event()), times: times() })
-    return extra ? `${text}, ${extra}` : text
+    const label = extra ? `${text}, ${extra}` : text
+    return props.hidden ? m.meeting_hidden_label({ label }) : label
   }
 
   return (
@@ -98,6 +106,7 @@ export function EventBlock(props: {
       data-short={height() < SHORT_PX ? '' : undefined}
       data-declined={event().response === 'declined' ? '' : undefined}
       data-free={event().free ? '' : undefined}
+      data-hidden={props.hidden ? '' : undefined}
       data-open={props.open ? '' : undefined}
       aria-haspopup="dialog"
       aria-label={label()}
@@ -143,6 +152,7 @@ export function AwayShade(props: {
   top: number
   bottom: number
   formatTime: (ms: number) => string
+  hidden: boolean
 }) {
   // Google keeps a day off as midnight to midnight, not as an all-day event.
   function times() {
@@ -166,10 +176,20 @@ export function AwayShade(props: {
           type="button"
           class="cal-away-label"
           data-event={props.event.key}
+          data-hidden={props.hidden ? '' : undefined}
           aria-haspopup="dialog"
-          aria-label={m.meeting_away_label({ times: times() })}
+          aria-label={
+            props.hidden
+              ? m.meeting_hidden_label({ label: m.meeting_away_label({ times: times() }) })
+              : m.meeting_away_label({ times: times() })
+          }
         >
-          <PlaneIcon class="size-3 shrink-0" aria-hidden="true" />
+          <Show
+            when={!props.hidden}
+            fallback={<EyeOffIcon class="size-3 shrink-0" aria-hidden="true" />}
+          >
+            <PlaneIcon class="size-3 shrink-0" aria-hidden="true" />
+          </Show>
           <span class="truncate">
             {meetingTitle(props.event)} · {times()}
           </span>
@@ -184,6 +204,7 @@ export function AllDayStrip(props: {
   columns: readonly string[]
   eventsOn: (date: string) => readonly CalendarEvent[]
   logged: (event: CalendarEvent) => boolean
+  hidden: (event: CalendarEvent) => boolean
 }) {
   return (
     <div class="cal-cols overflow-y-hidden border-b" style={{ '--days': props.columns.length }}>
@@ -194,33 +215,45 @@ export function AllDayStrip(props: {
         {(date) => (
           <div class="flex min-w-0 flex-col gap-0.5 border-l p-1">
             <For each={props.eventsOn(date)}>
-              {(event) => (
-                <button
-                  type="button"
-                  class={cn('cal-chip')}
-                  data-event={event.key}
-                  data-kind={event.kind}
-                  aria-haspopup="dialog"
-                  aria-label={
+              {(event) => {
+                function label() {
+                  const title = meetingTitle(event)
+                  const label =
                     event.kind === 'working_location'
-                      ? m.meeting_working_location_label({ title: meetingTitle(event) })
+                      ? m.meeting_working_location_label({ title })
                       : props.logged(event)
-                        ? m.meeting_all_day_logged_label({ title: meetingTitle(event) })
-                        : m.meeting_all_day_label({ title: meetingTitle(event) })
-                  }
-                >
-                  <Show when={event.kind === 'working_location'}>
-                    <MapPinIcon class="size-3 shrink-0" aria-hidden="true" />
-                  </Show>
-                  <Show when={event.kind === 'out_of_office'}>
-                    <PlaneIcon class="size-3 shrink-0" aria-hidden="true" />
-                  </Show>
-                  <span class="truncate">{meetingTitle(event)}</span>
-                  <Show when={props.logged(event)}>
-                    <CalendarCheckIcon class="ml-auto size-3 shrink-0" aria-hidden="true" />
-                  </Show>
-                </button>
-              )}
+                        ? m.meeting_all_day_logged_label({ title })
+                        : m.meeting_all_day_label({ title })
+                  return props.hidden(event) ? m.meeting_hidden_label({ label }) : label
+                }
+                return (
+                  <button
+                    type="button"
+                    class="cal-chip"
+                    data-event={event.key}
+                    data-kind={event.kind}
+                    data-hidden={props.hidden(event) ? '' : undefined}
+                    aria-haspopup="dialog"
+                    aria-label={label()}
+                  >
+                    <Show
+                      when={!props.hidden(event)}
+                      fallback={<EyeOffIcon class="size-3 shrink-0" aria-hidden="true" />}
+                    >
+                      <Show when={event.kind === 'working_location'}>
+                        <MapPinIcon class="size-3 shrink-0" aria-hidden="true" />
+                      </Show>
+                      <Show when={event.kind === 'out_of_office'}>
+                        <PlaneIcon class="size-3 shrink-0" aria-hidden="true" />
+                      </Show>
+                    </Show>
+                    <span class="truncate">{meetingTitle(event)}</span>
+                    <Show when={props.logged(event)}>
+                      <CalendarCheckIcon class="ml-auto size-3 shrink-0" aria-hidden="true" />
+                    </Show>
+                  </button>
+                )
+              }}
             </For>
           </div>
         )}
