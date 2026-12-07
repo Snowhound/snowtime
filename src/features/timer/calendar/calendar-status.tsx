@@ -17,6 +17,7 @@ export interface Status {
 
 export function CalendarStatus(props: {
   status: Status | null
+  undoRef?: (el: HTMLButtonElement) => void
   pending: boolean
   onUndo: () => void
   onRetry: () => void
@@ -36,6 +37,7 @@ export function CalendarStatus(props: {
             <span>{props.status?.text}</span>
             <Show when={props.status?.undo}>
               <Button
+                ref={props.undoRef}
                 variant="link"
                 size="sm"
                 class="h-auto gap-1 p-0"

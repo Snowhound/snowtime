@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { input, type OrganizationEnv, reads, run, type UserEnv } from '../http.server'
 import {
+  CalendarEventKeyInput,
   ConnectCalendarInput,
   DisconnectCalendarInput,
   FinishCalendarConnectionInput,
@@ -22,6 +23,13 @@ export const calendarRoutes = new Hono<UserEnv>()
   )
   .patch('/calendar/sources/:id', input(UpdateCalendarSourceInput), (c) =>
     run(c, calendar.updateCalendarSource),
+  )
+  // Hiding is per user, across organizations: a hidden event is time not logged anywhere.
+  .post('/calendar/events/hide', input(CalendarEventKeyInput), (c) =>
+    run(c, calendar.hideCalendarEvent),
+  )
+  .post('/calendar/events/show', input(CalendarEventKeyInput), (c) =>
+    run(c, calendar.showCalendarEvent),
   )
 
 // Reading events names the organization, for the entries logged from them.

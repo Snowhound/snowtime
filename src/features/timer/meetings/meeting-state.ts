@@ -6,10 +6,10 @@ import type { Range } from '~/lib/calendar'
 import type { Region } from '~/lib/holidays/holidays'
 import { calendarsQuery } from '~/lib/queries/calendar'
 import { useQuery } from '~/lib/queries/use-query'
-import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
+import { type CalendarEvent, hiddenAs } from '~/server/calendar/calendar.schemas'
 import type { Entry } from '../queries'
 import { connectionNeedsReconnect, dayLogs, logState, timedLog } from './meetings'
-import { calendarEventsQuery } from './queries'
+import { calendarEventsQuery, useHideCalendarEvent, useShowCalendarEvent } from './queries'
 
 export function createMeetingState(props: {
   organizationId: string
@@ -34,8 +34,14 @@ export function createMeetingState(props: {
   function stateOf(key: string) {
     return logState(key, entryKeys(), events.data?.logs ?? [], props.organizationId)
   }
+  // The keys the user hid, of events and of series.
+  const hidden = createMemo(() => new Set(events.data?.hidden))
+  function hiddenAsOf(event: CalendarEvent) {
+    return hiddenAs(event, hidden())
+  }
+  // The events drawn: those the user hasn't hidden.
   function shownEvents() {
-    return connected() ? (events.data?.events ?? []) : []
+    return connected() ? (events.data?.events ?? []).filter((e) => !hiddenAsOf(e)) : []
   }
   function loggablesOf(event: CalendarEvent) {
     return event.allDay ? dayLogs(event, props.zone(), props.region()) : [timedLog(event)]
@@ -61,11 +67,25 @@ export function createMeetingState(props: {
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['calendar-events', props.organizationId] })
   }
+  const hideEvent = useHideCalendarEvent()
+  const showEvent = useShowCalendarEvent()
+  type Handlers = { onError?: (error: unknown) => void }
+  // Hides an event, or with its series key every meeting of the series, and shows it again.
+  function hide(key: string, handlers: Handlers) {
+    hideEvent.mutate({ key }, handlers)
+  }
+  function show(key: string, handlers: Handlers) {
+    showEvent.mutate({ key }, handlers)
+  }
   return {
     connected,
     events,
     entryKeys,
     stateOf,
+    hidden,
+    hiddenAsOf,
+    hide,
+    show,
     shownEvents,
     loggablesOf,
     sourceOf,

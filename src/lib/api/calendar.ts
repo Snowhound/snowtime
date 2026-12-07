@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import {
   CalendarAuthorization,
+  type CalendarEventKeyInput,
   CalendarEvents,
   Calendars,
   CalendarSource,
@@ -8,6 +9,7 @@ import {
   type DisconnectCalendarInput,
   type FinishCalendarConnectionInput,
   FinishedCalendarConnection,
+  HiddenCalendarEvent,
   type ListCalendarEventsInput,
   type UpdateCalendarSourceInput,
 } from '~/server/calendar/calendar.schemas'
@@ -55,4 +57,13 @@ export function listCalendarEvents({
     range,
     CalendarEvents,
   )
+}
+
+// Hides an event in every organization: an occurrence's key, or a series' for every meeting.
+export function hideCalendarEvent(input: v.InferInput<typeof CalendarEventKeyInput>) {
+  return request('POST', '/api/v1/calendar/events/hide', input, HiddenCalendarEvent)
+}
+
+export function showCalendarEvent(input: v.InferInput<typeof CalendarEventKeyInput>) {
+  return request('POST', '/api/v1/calendar/events/show', input, HiddenCalendarEvent)
 }

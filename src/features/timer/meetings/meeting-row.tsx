@@ -1,8 +1,11 @@
 // A meeting that started and isn't logged, as a row among a list day's entries
 // (prototypes/calendar-events.html, "rows among entries"). The title opens the meeting popover;
-// Log logs it at once, and one under way can be logged until now.
+// Log logs it at once, and one under way can be logged until now. Hide hides it, and the row
+// keeps its place with Undo until the next change (prototypes/calendar-hiding.html).
 import CalendarIcon from 'lucide-solid/icons/calendar'
+import EyeOffIcon from 'lucide-solid/icons/eye-off'
 import RepeatIcon from 'lucide-solid/icons/repeat'
+import Undo2Icon from 'lucide-solid/icons/undo-2'
 import { Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -10,6 +13,7 @@ import { m } from '~/paraglide/messages.js'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
 import { formatRange } from '../calendar/calendar-block'
 import { meetingTitle } from './event-block'
+import type { HideScope } from './event-popover'
 
 export function MeetingRow(props: {
   event: CalendarEvent
@@ -20,6 +24,7 @@ export function MeetingRow(props: {
   now: number
   onOpen: (event: CalendarEvent, anchor: HTMLElement) => void
   onLog: (event: CalendarEvent, untilNow?: boolean) => void
+  onHide: (event: CalendarEvent, scope: HideScope) => void
 }) {
   function underWay() {
     return props.event.stoppedAt.getTime() > props.now
@@ -96,7 +101,63 @@ export function MeetingRow(props: {
         >
           {m.meeting_log()}
         </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          class="text-muted-foreground -mr-2 size-7 shrink-0"
+          aria-label={m.meeting_hide_title({ title: meetingTitle(props.event) })}
+          title={m.meeting_hide()}
+          onClick={() => props.onHide(props.event, 'event')}
+        >
+          <EyeOffIcon aria-hidden="true" />
+        </Button>
       </div>
+    </li>
+  )
+}
+
+// The row of a meeting just hidden, in its place, with Undo until the next change; one meeting
+// of a series offers to hide the rest of it too.
+export function HidMeetingRow(props: {
+  event: CalendarEvent
+  scope: HideScope
+  compact: boolean
+  onHide: (event: CalendarEvent, scope: HideScope) => void
+  onUndo: () => void
+}) {
+  return (
+    <li
+      class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-dashed px-4 text-sm"
+      classList={{ 'py-1': props.compact, 'py-2': !props.compact }}
+      data-meeting={props.event.key}
+    >
+      <EyeOffIcon class="size-3.5 shrink-0" aria-hidden="true" />
+      <span class="min-w-0 truncate">
+        {props.scope === 'series'
+          ? m.meeting_hid_row_series({ title: meetingTitle(props.event) })
+          : m.meeting_hid_row({ title: meetingTitle(props.event) })}
+      </span>
+      <Button
+        variant="link"
+        size="sm"
+        class="h-auto gap-1 p-0"
+        data-undo
+        onClick={() => props.onUndo()}
+      >
+        <Undo2Icon aria-hidden="true" />
+        {m.calendar_undo()}
+      </Button>
+      <Show when={props.scope === 'event' && props.event.seriesKey}>
+        <span aria-hidden="true">·</span>
+        <Button
+          variant="link"
+          size="sm"
+          class="h-auto p-0"
+          onClick={() => props.onHide(props.event, 'series')}
+        >
+          {m.meeting_hide_rest()}
+        </Button>
+      </Show>
     </li>
   )
 }

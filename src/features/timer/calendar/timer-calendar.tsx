@@ -50,7 +50,7 @@ import {
   type MeetingItem,
   meetingTitle,
 } from '../meetings/event-block'
-import { EventPopover, type EventTarget } from '../meetings/event-popover'
+import { EventPopover, type EventTarget, type HideScope } from '../meetings/event-popover'
 import { type LogChoice, LogDialog } from '../meetings/log-dialog'
 import { createMeetingState } from '../meetings/meeting-state'
 import { suggestProject, workOf } from '../meetings/meetings'
@@ -230,6 +230,9 @@ export function TimerCalendar(props: {
     dotOf,
     needsReconnect,
     refresh: refreshEvents,
+    hiddenAsOf,
+    hide,
+    show,
   } = createMeetingState({
     get organizationId() {
       return props.organizationId
@@ -451,6 +454,34 @@ export function TimerCalendar(props: {
   }
   function suggest(event: CalendarEvent) {
     return suggestProject(event, [...props.recent, ...entries()], props.projects)
+  }
+  // Hiding an event or its series, and showing it again, with Undo in the status line.
+  let statusUndo: HTMLButtonElement | undefined
+  function hideEvent(event: CalendarEvent, scope: HideScope) {
+    setEventTarget(null)
+    const key = scope === 'series' && event.seriesKey ? event.seriesKey : event.key
+    hide(key, handlers)
+    const title = meetingTitle(event)
+    const day = formatDateTime(event.startedAt.getTime(), zone(), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+    setStatus({
+      text: key === event.key ? m.meeting_hid_one({ title, day }) : m.meeting_hid_series({ title }),
+      undo: () => show(key, handlers),
+    })
+  }
+  function showEvent(event: CalendarEvent) {
+    setEventTarget(null)
+    const series = hiddenAsOf(event) === 'series' && event.seriesKey
+    const key = series || event.key
+    show(key, handlers)
+    const title = meetingTitle(event)
+    setStatus({
+      text: series ? m.meeting_shown_series({ title }) : m.meeting_shown_one({ title }),
+      undo: () => hide(key, handlers),
+    })
   }
 
   // Log meetings, on today or a list day's range.
@@ -1104,6 +1135,7 @@ export function TimerCalendar(props: {
       </div>
       <CalendarStatus
         status={status()}
+        undoRef={(el) => (statusUndo = el)}
         pending={pending.count() > 0}
         onUndo={undo}
         onRetry={() => pending.retry()}
@@ -1143,6 +1175,10 @@ export function TimerCalendar(props: {
           setEventTarget(null)
           logMeetings(items.map((item) => ({ item, projectId })))
         }}
+        hiddenAs={hiddenAsOf}
+        onHide={hideEvent}
+        onShow={showEvent}
+        focusAfterHide={() => statusUndo}
         onClose={() => setEventTarget(null)}
       />
       <Show when={logRange()} keyed>

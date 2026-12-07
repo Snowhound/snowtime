@@ -1,6 +1,6 @@
 # 097.06: Hide events
 
-Status: todo
+Status: done
 
 A user hides a calendar event they won't log, or every meeting of its series, so it stops
 showing on the Timer page and isn't offered for logging. The design is approved:
@@ -10,7 +10,7 @@ user asked on 2026-12-02 to dismiss events, since nothing could remove them.
 ## Initial ideas
 
 - **Storage.** A table of hidden keys per user: `user_id`, `key`, `created_at`, unique on
-  (`user_id`, `key`). The key is an occurrence's or a series' key as the adapter builds it,
+  (`user_id`, `key`). Built as `calendar_hidden_event`, whose key column is `event_key`. The key is an occurrence's or a series' key as the adapter builds it,
   so a series key hides its meetings to come too. Per user, not per organization: a hidden
   event is time the user won't log anywhere. Like `time_entry.calendar_event`, it records
   what the user did and stores no event, so "Events are read, not stored" holds; say so in
@@ -31,13 +31,14 @@ user asked on 2026-12-02 to dismiss events, since nothing could remove them.
 
 ## Acceptance criteria
 
-- [ ] A migration adds the table, and the datamodel shows it
-- [ ] Routes, client functions, schemas, and conformance tests for hide and show again, per
+- [x] A migration adds the table, and the datamodel shows it
+- [x] Routes, client functions, schemas, and conformance tests for hide and show again, per
       `AGENTS.md`; `listCalendarEvents` answers the hidden keys
-- [ ] The popover hides a one-off, a meeting of a series, or the series, and shows a hidden
+- [x] The popover hides a one-off, a meeting of a series, or the series, and shows a hidden
       event again
-- [ ] The list's row hides its meeting, with Undo and the series offer in its place
-- [ ] Hidden events aren't drawn, listed in Log meetings, or auto-tracked
-- [ ] `docs/architecture/calendar.md` and `docs/api.md` describe hiding
-- [ ] Tests cover hiding by occurrence and by series, Undo, and that a hidden event is left
+- [x] The list's row hides its meeting, with Undo and the series offer in its place
+- [x] Hidden events aren't drawn, listed in Log meetings, or auto-tracked (`skipReason`
+      answers `hidden`, which auto-track inherits once 097.04 builds it)
+- [x] `docs/architecture/calendar.md` and `docs/api.md` describe hiding
+- [x] Tests cover hiding by occurrence and by series, Undo, and that a hidden event is left
       out of Log meetings

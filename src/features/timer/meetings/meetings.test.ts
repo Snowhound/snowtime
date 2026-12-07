@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { startOfDay } from '~/lib/calendar'
-import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
+import { type CalendarEvent, hiddenAs } from '~/server/calendar/calendar.schemas'
 import {
   dayLogs,
   loggablesIn,
@@ -85,24 +85,45 @@ describe('dayLogs', () => {
 
 describe('skipReason and startsChecked', () => {
   const now = new Date('2026-11-03T12:00:00Z').getTime()
+  const none = new Set<string>()
 
   test('declined, free, focus time, out of office, and all-day events are skipped', () => {
-    expect(skipReason(event({ response: 'declined' }))).toBe('declined')
-    expect(skipReason(event({ free: true }))).toBe('free')
-    expect(skipReason(event({ kind: 'focus_time' }))).toBe('focus_time')
-    expect(skipReason(event({ kind: 'out_of_office' }))).toBe('out_of_office')
-    expect(skipReason(allDay('2026-11-03', '2026-11-04'))).toBe('all_day')
-    expect(skipReason(event({ response: 'none' }))).toBeNull()
+    expect(skipReason(event({ response: 'declined' }), none)).toBe('declined')
+    expect(skipReason(event({ free: true }), none)).toBe('free')
+    expect(skipReason(event({ kind: 'focus_time' }), none)).toBe('focus_time')
+    expect(skipReason(event({ kind: 'out_of_office' }), none)).toBe('out_of_office')
+    expect(skipReason(allDay('2026-11-03', '2026-11-04'), none)).toBe('all_day')
+    expect(skipReason(event({ response: 'none' }), none)).toBeNull()
   })
 
-  test('a started meeting nobody logged starts checked; one to come or logged does not', () => {
-    expect(startsChecked(timedLog(event()), null, now)).toBe(true)
-    expect(startsChecked(timedLog(event()), 'deleted', now)).toBe(false)
+  test('an event hidden as itself or as its series is skipped', () => {
+    const standup = event({ seriesKey: 'google:anna@snowhound.eu:standup' })
+    expect(skipReason(standup, new Set([standup.key]))).toBe('hidden')
+    expect(skipReason(standup, new Set(['google:anna@snowhound.eu:standup']))).toBe('hidden')
+    expect(skipReason(standup, new Set(['google:anna@snowhound.eu:other']))).toBeNull()
+  })
+
+  test('a started meeting nobody logged starts checked; one to come, logged, or hidden does not', () => {
+    expect(startsChecked(timedLog(event()), null, none, now)).toBe(true)
+    expect(startsChecked(timedLog(event()), 'deleted', none, now)).toBe(false)
+    expect(startsChecked(timedLog(event()), null, new Set([event().key]), now)).toBe(false)
     const later = event({
       startedAt: new Date('2026-11-03T13:00:00Z'),
       stoppedAt: new Date('2026-11-03T14:00:00Z'),
     })
-    expect(startsChecked(timedLog(later), null, now)).toBe(false)
+    expect(startsChecked(timedLog(later), null, none, now)).toBe(false)
+  })
+})
+
+describe('hiddenAs', () => {
+  const series = 'google:anna@snowhound.eu:standup'
+  const standup = event({ seriesKey: series })
+
+  test('tells an occurrence hidden as itself from one hidden with its series', () => {
+    expect(hiddenAs(standup, new Set([standup.key]))).toBe('event')
+    expect(hiddenAs(standup, new Set([series]))).toBe('series')
+    expect(hiddenAs(standup, new Set([standup.key, series]))).toBe('series')
+    expect(hiddenAs(event(), new Set([series]))).toBeNull()
   })
 })
 
@@ -128,6 +149,7 @@ describe('loggablesIn', () => {
           stoppedAt: new Date('2026-11-06T09:00:00Z'),
         }),
       ],
+      new Set(),
       range,
       ZONE,
       'EE',
@@ -136,6 +158,20 @@ describe('loggablesIn', () => {
       'k:early',
       'google:anna@snowhound.eu:trip:2026-11-04',
       'k:late',
+    ])
+  })
+
+  test('leaves out the events the user hid, as themselves or with their series', () => {
+    const range = { from: startOfDay('2026-11-03', ZONE), to: startOfDay('2026-11-04', ZONE) }
+    const events = [
+      event({ key: 'k:one' }),
+      event({ key: 'k:standup-1', seriesKey: 'k:standup' }),
+      event({ key: 'k:lunch-1', seriesKey: 'k:lunch' }),
+      allDay('2026-11-03', '2026-11-04', { key: 'k:offsite' }),
+    ]
+    const hidden = new Set(['k:one', 'k:lunch', 'k:offsite'])
+    expect(loggablesIn(events, hidden, range, ZONE, 'EE').map((i) => i.key)).toEqual([
+      'k:standup-1',
     ])
   })
 })
