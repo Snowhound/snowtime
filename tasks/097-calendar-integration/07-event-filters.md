@@ -54,7 +54,7 @@ describes them.
 - Below 640 px, the calendar toolbar's button shows only its icon and the count, so the
   toolbar keeps Log meetings and Weekend on one row. With Compact buttons, the header's does
   the same, named by a tooltip.
-- The popover links to "Calendars in Settings", not "Calendars and auto-track", since
+- The popover links to "Manage calendars in Settings", not "Calendars and auto-track", since
   auto-track isn't built.
 - The Hidden events hint counts what the user hid this week, as the API answers only the
   read range's hidden keys.

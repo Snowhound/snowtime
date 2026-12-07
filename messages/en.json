@@ -586,10 +586,10 @@
   "events_title": "Calendar events",
   "events_show": "Show calendar events",
   "events_without_guests": "Events without guests",
-  "events_without_guests_hint": "Time you blocked for yourself, focus time, and tasks with a time",
+  "events_without_guests_hint": "Time blocked for yourself, focus time, and scheduled tasks",
   "events_declined": "Declined events",
   "events_hidden": "Hidden events",
-  "events_hidden_hint": "This week you hid {list}. Turn this on to see them faded and show them again.",
+  "events_hidden_hint": "This week you hid {list}. Turn this on to view them dimmed and unhide them.",
   "events_hidden_none": "You haven't hidden anything this week.",
   "events_hidden_meetings": [
     {
@@ -611,7 +611,7 @@
       }
     }
   ],
-  "events_settings_link": "Calendars in Settings",
+  "events_settings_link": "Manage calendars in Settings",
   "meeting_no_guests": "Only you, no guests",
   "meeting_hidden_label": "{label}, hidden",
   "meetings_reconnect": "Your calendar needs reconnecting, so its meetings aren't shown. Your entries aren't affected.",

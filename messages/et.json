@@ -586,10 +586,10 @@
   "events_title": "Kalendri sündmused",
   "events_show": "Näita kalendri sündmusi",
   "events_without_guests": "Külalisteta sündmused",
-  "events_without_guests_hint": "Enda jaoks kinni pandud aeg, fookusaeg ja kellaajaga ülesanded",
+  "events_without_guests_hint": "Enda jaoks kinni pandud aeg, fookusaeg ja ajastatud ülesanded",
   "events_declined": "Sündmused, millest keeldusid",
   "events_hidden": "Peidetud sündmused",
-  "events_hidden_hint": "Sel nädalal peitsid {list}. Lülita see sisse, et näha neid tuhmilt ja neid uuesti näidata.",
+  "events_hidden_hint": "Sel nädalal peitsid {list}. Lülita see sisse, et neid tuhmina näha ja uuesti kuvada.",
   "events_hidden_none": "Sel nädalal pole sa midagi peitnud.",
   "events_hidden_meetings": [
     {
@@ -611,7 +611,7 @@
       }
     }
   ],
-  "events_settings_link": "Kalendrid seadetes",
+  "events_settings_link": "Halda kalendreid seadetes",
   "meeting_no_guests": "Ainult sina, külalisi pole",
   "meeting_hidden_label": "{label}, peidetud",
   "meetings_reconnect": "Su kalender vajab uuesti ühendamist, seega selle koosolekuid ei näidata. Su kandeid see ei mõjuta.",
