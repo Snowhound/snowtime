@@ -24,7 +24,7 @@ import { PageTitle } from '~/components/page-title'
 import { Button } from '~/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
-import { addDays, localDate, startOfDay } from '~/lib/calendar'
+import { addDays, localDate, startOfDay, weekRange } from '~/lib/calendar'
 import { useFormatHours, useHourCycle } from '~/lib/display-format'
 import { errorMessage } from '~/lib/errors'
 import { formatDateTime, formatIsoDate } from '~/lib/format'
@@ -52,6 +52,7 @@ import { EmptyState, EntryList, type ListMeetings } from './entry-list'
 import { EntryPopover, type EntryPopoverTarget, type EntryPopoverValues } from './entry-popover'
 import { EntryTable } from './entry-table'
 import { EventPopover, type EventTarget, type HideScope } from './meetings/event-popover'
+import { EventsPopover } from './meetings/events-popover'
 import type { LogChoice } from './meetings/log-dialog'
 import { createMeetingState } from './meetings/meeting-state'
 import { skipReason, suggestProject, timedLog, workOf } from './meetings/meetings'
@@ -235,6 +236,7 @@ export function TimerView(props: {
     entries: stopped,
     zone,
     region,
+    filters: () => props.settings,
   })
   function listsMeetings() {
     return !calendar() && layout() !== 'table' && meetingState.connected()
@@ -254,7 +256,8 @@ export function TimerView(props: {
       byDay.set(date, [...(byDay.get(date) ?? []), event])
     }
     for (const event of meetingState.shownEvents()) {
-      if (skipReason(event, meetingState.hidden()) || event.startedAt.getTime() > now()) continue
+      if (skipReason(event, meetingState.hidden(), props.settings)) continue
+      if (event.startedAt.getTime() > now()) continue
       // A meeting whose entry was deleted shows again, as the calendar does, to log anew.
       const state = meetingState.stateOf(event.key)
       if (state === 'here' || state === 'elsewhere') continue
@@ -273,6 +276,10 @@ export function TimerView(props: {
     if (!empty.length) return groups()
     return [...groups(), ...empty].sort((a, b) => b.date.localeCompare(a.date))
   })
+  // The Events button counts this week's events up to today, the part of it the list shows.
+  function listWeek() {
+    return { from: weekRange(today(), zone(), props.settings.weekStart).from, to: range().to }
+  }
   function shownGroups() {
     return layout() === 'focus' ? listGroups().slice(0, FOCUS_DAYS) : listGroups()
   }
@@ -547,12 +554,12 @@ export function TimerView(props: {
     <div class={cn('mx-auto grid w-full gap-4', wide() ? 'max-w-[88rem]' : 'max-w-6xl')}>
       <div class="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <PageTitle title={m.nav_timer()} />
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-end gap-2">
           {/* The view switch leads the actions, set apart from them. With Compact buttons,
               it and Add entry show only their icons, named by tooltips. */}
           <ToggleGroup
             variant="outline"
-            class="mr-2"
+            class="mr-2 max-sm:mr-0"
             aria-label={m.timer_view_as()}
             value={props.settings.timerView}
             onChange={(value) =>
@@ -609,7 +616,19 @@ export function TimerView(props: {
             </TooltipTrigger>
             <TooltipContent>{m.timer_add_entry()}</TooltipContent>
           </Tooltip>
-          <ViewPopover settings={props.settings} onError={showError} />
+          {/* Where the row doesn't fit, these two wrap together under it. */}
+          <div class="flex items-center gap-2">
+            <Show when={listsMeetings()}>
+              <EventsPopover
+                settings={props.settings}
+                leftOut={meetingState.leftOutIn(listWeek())}
+                hidden={meetingState.hiddenIn(listWeek())}
+                header={{ compact: compactButtons() }}
+                onError={showError}
+              />
+            </Show>
+            <ViewPopover settings={props.settings} onError={showError} />
+          </div>
         </div>
       </div>
       {/* The header's width, with the timer beside the summary; or, with the Wide page

@@ -113,6 +113,7 @@ function event(id: string, startHoursAgo: number, rest: Partial<CalendarEvent> =
     free: false,
     response: 'accepted' as const,
     kind: 'event' as const,
+    guests: true,
     ...rest,
   }
 }

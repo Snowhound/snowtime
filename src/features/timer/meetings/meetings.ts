@@ -1,6 +1,7 @@
 // The rules for showing and logging calendar events (task 097.02, prototypes/calendar-events.html):
 // which are logged already, which start checked in Log meetings, and the entries an all-day
-// event logs as. An event the user hid isn't listed or auto-tracked.
+// event logs as. An event the user hid isn't listed or auto-tracked, and the Events popover's
+// switches leave kinds of event out (prototypes/calendar-hiding.html).
 import { type IsoDate, type Range, addDays, atLocalTime, localDate } from '~/lib/calendar'
 import { type Region, isWorkingDay } from '~/lib/holidays/holidays'
 import { detectTicket } from '~/lib/tickets'
@@ -11,6 +12,7 @@ import {
   type CalendarLog,
   hiddenAs,
 } from '~/server/calendar/calendar.schemas'
+import type { Settings } from '~/server/settings/settings.schemas'
 
 // An all-day event logs as a day of this length from this time; the user moves it after.
 export const DAY_START = '09:00'
@@ -72,10 +74,58 @@ export function timedLog(event: CalendarEvent): Loggable {
   }
 }
 
+// The Events popover's switches, which are user settings.
+export type EventFilters = Pick<
+  Settings,
+  'showCalendarEvents' | 'showEventsWithoutGuests' | 'showDeclinedEvents' | 'showHiddenEvents'
+>
+
+// Why the Events popover leaves an event out, besides Show calendar events, which leaves out
+// every one.
+export type LeftOut = 'hidden' | 'without_guests' | 'declined'
+export const LEFT_OUT: readonly LeftOut[] = ['hidden', 'without_guests', 'declined']
+
+// All-day events, out of office, and working locations frame the day rather than fill it, so
+// only hiding leaves them out, not the guests switch.
+function framesDay(event: CalendarEvent) {
+  return event.allDay || event.kind === 'out_of_office' || event.kind === 'working_location'
+}
+
+function withoutGuests(event: CalendarEvent, filters: EventFilters) {
+  return !filters.showEventsWithoutGuests && !event.guests && !framesDay(event)
+}
+
+// `hidden` holds the keys the user hid (hiddenAs).
+export function leftOut(
+  event: CalendarEvent,
+  hidden: ReadonlySet<string>,
+  filters: EventFilters,
+): LeftOut | null {
+  if (hiddenAs(event, hidden) && !filters.showHiddenEvents) return 'hidden'
+  if (withoutGuests(event, filters)) return 'without_guests'
+  if (event.response === 'declined' && !filters.showDeclinedEvents) return 'declined'
+  return null
+}
+
+// How many of `events` each switch leaves out.
+export function leftOutCounts(
+  events: readonly CalendarEvent[],
+  hidden: ReadonlySet<string>,
+  filters: EventFilters,
+): Record<LeftOut, number> {
+  const counts = { hidden: 0, without_guests: 0, declined: 0 }
+  for (const event of events) {
+    const reason = leftOut(event, hidden, filters)
+    if (reason) counts[reason]++
+  }
+  return counts
+}
+
 // Why auto-track would leave an event out, or null when it logs it. Log meetings starts the
 // others checked once they have started. Unanswered invitations count.
 export type SkipReason =
   | 'hidden'
+  | 'without_guests'
   | 'all_day'
   | 'working_location'
   | 'out_of_office'
@@ -83,9 +133,14 @@ export type SkipReason =
   | 'declined'
   | 'free'
 
-// `hidden` holds the keys the user hid (hiddenAs).
-export function skipReason(event: CalendarEvent, hidden: ReadonlySet<string>): SkipReason | null {
+// What the calendar leaves out for want of guests isn't logged behind the user's back either.
+export function skipReason(
+  event: CalendarEvent,
+  hidden: ReadonlySet<string>,
+  filters: EventFilters,
+): SkipReason | null {
   if (hiddenAs(event, hidden)) return 'hidden'
+  if (withoutGuests(event, filters)) return 'without_guests'
   if (event.kind === 'working_location') return 'working_location'
   if (event.allDay) return 'all_day'
   if (event.kind === 'out_of_office') return 'out_of_office'
@@ -99,24 +154,30 @@ export function startsChecked(
   item: Loggable,
   state: LogState,
   hidden: ReadonlySet<string>,
+  filters: EventFilters,
   now: number,
 ) {
   return (
-    !item.event.allDay && item.startedAt <= now && !skipReason(item.event, hidden) && state === null
+    !item.event.allDay &&
+    item.startedAt <= now &&
+    !skipReason(item.event, hidden, filters) &&
+    state === null
   )
 }
 
 // The entries a range of Log meetings lists: each timed event that starts in it, and each day
-// of an all-day event in it. Working locations and the events the user hid aren't listed.
+// of an all-day event in it. Working locations aren't listed, nor what the Events popover
+// leaves out of the calendar; Show calendar events doesn't apply, since the user asked.
 export function loggablesIn(
   events: readonly CalendarEvent[],
   hidden: ReadonlySet<string>,
+  filters: EventFilters,
   range: Range,
   zone: string,
   region: Region,
 ): Loggable[] {
   return events
-    .filter((e) => e.kind !== 'working_location' && !hiddenAs(e, hidden))
+    .filter((e) => e.kind !== 'working_location' && !leftOut(e, hidden, filters))
     .flatMap((e) =>
       e.allDay
         ? dayLogs(e, zone, region).filter(

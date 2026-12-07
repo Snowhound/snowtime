@@ -390,6 +390,19 @@ export const userSettings = sqliteTable(
     calendarWeekend: integer('calendar_weekend', { mode: 'boolean' })
       .default(sql`0`)
       .notNull(),
+    // The Events popover's switches (docs/architecture/calendar.md, "Filters").
+    showCalendarEvents: integer('show_calendar_events', { mode: 'boolean' })
+      .default(sql`1`)
+      .notNull(),
+    showEventsWithoutGuests: integer('show_events_without_guests', { mode: 'boolean' })
+      .default(sql`1`)
+      .notNull(),
+    showDeclinedEvents: integer('show_declined_events', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
+    showHiddenEvents: integer('show_hidden_events', { mode: 'boolean' })
+      .default(sql`0`)
+      .notNull(),
     copyDurationPattern: text('copy_duration_pattern').default(DEFAULT_COPY_PATTERN).notNull(),
     copyDurationControl: text('copy_duration_control', { enum: COPY_DURATION_CONTROLS })
       .default('text')
@@ -406,6 +419,10 @@ export const userSettings = sqliteTable(
     check('user_settings_wide_timer', sql`wide_timer IN (0, 1)`),
     check('user_settings_compact_buttons', sql`compact_buttons IN (0, 1)`),
     check('user_settings_calendar_weekend', sql`calendar_weekend IN (0, 1)`),
+    check('user_settings_show_calendar_events', sql`show_calendar_events IN (0, 1)`),
+    check('user_settings_show_events_without_guests', sql`show_events_without_guests IN (0, 1)`),
+    check('user_settings_show_declined_events', sql`show_declined_events IN (0, 1)`),
+    check('user_settings_show_hidden_events', sql`show_hidden_events IN (0, 1)`),
   ],
 )
 

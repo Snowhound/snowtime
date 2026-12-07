@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import userEvent from '@testing-library/user-event'
 import type { JSX } from 'solid-js'
@@ -89,6 +89,10 @@ function defaultSettings(): Settings {
     compactButtons: false,
     timerView: 'list',
     calendarWeekend: false,
+    showCalendarEvents: true,
+    showEventsWithoutGuests: true,
+    showDeclinedEvents: false,
+    showHiddenEvents: false,
     appIcon: '02',
     sceneCollection: 'mountains',
     scenePin: null,
@@ -1496,6 +1500,7 @@ describe('meetings in the list', () => {
       free: false,
       response: 'accepted',
       kind: 'event',
+      guests: true,
     }
   }
 
@@ -1655,6 +1660,32 @@ describe('meetings in the list', () => {
     expect(screen.queryByText('Hid “Design review”.')).toBeNull()
   })
 
+  test('Undo while Hide is still on its way shows the meeting again once both land', async () => {
+    const review = meeting('Design review', yesterday('13:00'), yesterday('13:30'))
+    events = [review]
+    // The server writes Hide only when its answer is let go, as a slow request would.
+    const hideLands = deferred<void>()
+    fn.hideCalendarEvent.mockImplementation(async ({ key }) => {
+      await hideLands.promise
+      if (!hiddenKeys.includes(key)) hiddenKeys.push(key)
+      return { key, hidden: true }
+    })
+    renderView()
+    await row('Design review')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide “Design review”' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    // Show again waits for Hide, so it can't reach the server first and remove nothing.
+    expect(fn.showCalendarEvent).not.toHaveBeenCalled()
+    const reads = fn.listCalendarEvents.mock.calls.length
+    hideLands.resolve()
+    await waitFor(() => expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: review.key }))
+    expect(hiddenKeys).toEqual([])
+    // Read again after both writes, the meeting shows.
+    await waitFor(() => expect(fn.listCalendarEvents.mock.calls.length).toBeGreaterThan(reads + 1))
+    expect(await row('Design review')).toBeInTheDocument()
+  })
+
   test("a series meeting's row offers to hide every meeting in the series", async () => {
     const series = 'google:anna@snowhound.eu:standup'
     const monday = meeting('Standup', yesterday('09:00'), yesterday('09:15'), series)
@@ -1734,5 +1765,169 @@ describe('meetings in the list', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /^Meeting, not logged: Lunch/ })).toBeNull(),
     )
+  })
+  // Today at the time, in the test zone.
+  function todayAt(time: string) {
+    return atLocalTime(localDate(Date.now(), zone), time, zone)
+  }
+
+  function saveSettings() {
+    fn.updateSettings.mockImplementation(async (input: UpdateSettingsInput) => {
+      Object.assign(server.settings, input)
+      return { ...server.settings }
+    })
+  }
+
+  test('the Events button counts what the week leaves out, and its switches save at once', async () => {
+    saveSettings()
+    const block = { ...meeting('Deep work', todayAt('00:10'), todayAt('00:40')), guests: false }
+    const declined: CalendarEvent = {
+      ...meeting('Vendor call', todayAt('00:20'), todayAt('00:30')),
+      response: 'declined',
+    }
+    const hidden = meeting('Town hall', todayAt('00:30'), todayAt('00:45'))
+    const away: CalendarEvent = {
+      ...meeting('Dentist', todayAt('00:00'), todayAt('00:50')),
+      kind: 'out_of_office',
+      guests: false,
+    }
+    events = [meeting('Standup', todayAt('00:05'), todayAt('00:15')), block, declined, hidden, away]
+    hiddenKeys = [hidden.key]
+    renderView()
+
+    // Declined and hidden events are off by default.
+    const button = await screen.findByRole('button', { name: 'Events, 2 not shown' })
+    expect(button).toHaveTextContent('Events· 2 not shown')
+    await userEvent.click(button)
+    const popover = await screen.findByRole('dialog', { name: 'Calendar events' })
+    expect(
+      within(popover).getByText(
+        'This week you hid 1 meeting. Turn this on to see them faded and show them again.',
+      ),
+    ).toBeInTheDocument()
+
+    // Out of office frames the day, so the guests switch keeps it.
+    await userEvent.click(within(popover).getByRole('switch', { name: /Events without guests/ }))
+    expect(fn.updateSettings).toHaveBeenCalledWith({ showEventsWithoutGuests: false })
+    expect(await screen.findByRole('button', { name: 'Events, 3 not shown' })).toBeInTheDocument()
+
+    await userEvent.click(within(popover).getByRole('switch', { name: 'Declined events' }))
+    expect(fn.updateSettings).toHaveBeenCalledWith({ showDeclinedEvents: true })
+    expect(await screen.findByRole('button', { name: 'Events, 2 not shown' })).toBeInTheDocument()
+
+    // Off, it leaves out every event, and the other switches wait for it.
+    await userEvent.click(within(popover).getByRole('switch', { name: 'Show calendar events' }))
+    expect(fn.updateSettings).toHaveBeenCalledWith({ showCalendarEvents: false })
+    expect(await screen.findByRole('button', { name: 'Events, 5 not shown' })).toBeInTheDocument()
+    expect(within(popover).getByRole('switch', { name: 'Declined events' })).toBeDisabled()
+  })
+
+  test('the list leaves out events without guests while that switch is off, and hidden ones always', async () => {
+    saveSettings()
+    server.settings = { ...defaultSettings(), showHiddenEvents: true }
+    const block = { ...meeting('Deep work', yesterday('13:00'), yesterday('14:00')), guests: false }
+    const hidden = meeting('Town hall', yesterday('15:00'), yesterday('16:00'))
+    events = [meeting('Standup', yesterday('09:00'), yesterday('09:15')), block, hidden]
+    hiddenKeys = [hidden.key]
+    renderView()
+    await row('Standup')
+    expect(await row('Deep work')).toBeInTheDocument()
+    // Hidden events shows them only in the calendar, to show again there.
+    expect(screen.queryByRole('button', { name: /^Meeting, not logged: Town hall/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Events/ }))
+    const popover = await screen.findByRole('dialog', { name: 'Calendar events' })
+    await userEvent.click(within(popover).getByRole('switch', { name: /Events without guests/ }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Meeting, not logged: Deep work/ })).toBeNull(),
+    )
+    expect(
+      screen.getByRole('button', { name: /^Meeting, not logged: Standup/ }),
+    ).toBeInTheDocument()
+  })
+
+  test('a series hidden from the popover shows again from a faded occurrence once Hidden events is on', async () => {
+    saveSettings()
+    server.settings = { ...defaultSettings(), timerView: 'calendar' }
+    const series = 'google:anna@snowhound.eu:lunch'
+    const lunch = [
+      meeting('Lunch', todayAt('12:00'), todayAt('12:30'), series),
+      meeting('Lunch', todayAt('18:00'), todayAt('18:30'), series),
+    ]
+    events = lunch
+    renderView()
+    function lunches() {
+      return screen.queryAllByRole('button', { name: /^Meeting, not logged: Lunch/ })
+    }
+
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: /^Meeting, not logged: Lunch/ }))[0],
+    )
+    const popover = await screen.findByRole('dialog', { name: 'Lunch' })
+    await userEvent.click(within(popover).getByRole('button', { name: 'Hide…' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Every meeting in the series' }),
+    )
+    expect(fn.hideCalendarEvent).toHaveBeenCalledWith({ key: series })
+    await waitFor(() => expect(lunches()).toHaveLength(0))
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Events/ }))
+    const filters = await screen.findByRole('dialog', { name: 'Calendar events' })
+    await userEvent.click(within(filters).getByRole('switch', { name: /^Hidden events/ }))
+    expect(fn.updateSettings).toHaveBeenCalledWith({ showHiddenEvents: true })
+    await waitFor(() => expect(lunches()).toHaveLength(2))
+    expect(lunches()[1]).toHaveAttribute('data-hidden')
+
+    await userEvent.click(lunches()[1])
+    const occurrence = await screen.findByRole('dialog', { name: 'Lunch' })
+    await userEvent.click(within(occurrence).getByRole('button', { name: 'Show the series again' }))
+    expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: series })
+    expect(hiddenKeys).toEqual([])
+
+    // A fresh page reads the events and the settings from the server.
+    cleanup()
+    renderView()
+    await waitFor(() => expect(lunches()).toHaveLength(2))
+    for (const block of lunches()) expect(block).not.toHaveAttribute('data-hidden')
+  })
+
+  test('the calendar draws what the switches keep, and hidden events faded while their switch is on', async () => {
+    server.settings = { ...defaultSettings(), timerView: 'calendar' }
+    const standup = meeting('Standup', todayAt('09:00'), todayAt('09:15'))
+    const block = { ...meeting('Deep work', todayAt('13:00'), todayAt('14:00')), guests: false }
+    const declined: CalendarEvent = {
+      ...meeting('Vendor call', todayAt('11:00'), todayAt('11:30')),
+      response: 'declined',
+    }
+    const hidden = meeting('Town hall', todayAt('15:00'), todayAt('16:00'))
+    events = [standup, block, declined, hidden]
+    hiddenKeys = [hidden.key]
+    renderView()
+    function drawn(title: string) {
+      return screen.queryByRole('button', { name: new RegExp(`^Meeting, not logged: ${title}`) })
+    }
+    await screen.findByRole('button', { name: /^Meeting, not logged: Standup/ })
+    expect(drawn('Deep work')).toBeInTheDocument()
+    expect(drawn('Vendor call')).toBeNull()
+    expect(drawn('Town hall')).toBeNull()
+
+    server.settings = { ...server.settings, showHiddenEvents: true, showEventsWithoutGuests: false }
+    cleanup()
+    renderView()
+    const faded = await screen.findByRole('button', {
+      name: /^Meeting, not logged: Town hall, .*, hidden$/,
+    })
+    expect(faded).toHaveAttribute('data-hidden')
+    expect(drawn('Deep work')).toBeNull()
+    await userEvent.click(faded)
+    const popover = await screen.findByRole('dialog', { name: 'Town hall' })
+    await userEvent.click(within(popover).getByRole('button', { name: 'Show this meeting again' }))
+    expect(fn.showCalendarEvent).toHaveBeenCalledWith({ key: hidden.key })
+
+    server.settings = { ...server.settings, showCalendarEvents: false }
+    cleanup()
+    renderView()
+    expect(await screen.findByRole('button', { name: 'Events, 4 not shown' })).toBeInTheDocument()
+    expect(drawn('Standup')).toBeNull()
   })
 })

@@ -16,6 +16,7 @@ const lunch: CalendarEvent = {
   free: false,
   response: 'accepted',
   kind: 'event',
+  guests: true,
 }
 
 function renderPopover(event: CalendarEvent, hidden: HideScope | null) {
@@ -67,6 +68,18 @@ describe('EventPopover', () => {
     expect(screen.getByRole('button', { name: 'Log' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Show the series again' }))
     expect(onShow).toHaveBeenCalledWith(lunch)
+  })
+
+  test("an event without guests says so in place of the user's answer", async () => {
+    renderPopover({ ...lunch, guests: false, response: 'organizer' }, null)
+    expect(await screen.findByText('Only you, no guests')).toBeInTheDocument()
+    expect(screen.queryByText('You organize it')).toBeNull()
+  })
+
+  test("a meeting with guests shows the user's answer", async () => {
+    renderPopover(lunch, null)
+    expect(await screen.findByText('You accepted')).toBeInTheDocument()
+    expect(screen.queryByText('Only you, no guests')).toBeNull()
   })
 
   test('a hidden all-day event is an event, not a meeting', async () => {

@@ -61,6 +61,38 @@ describe('settings', () => {
     })
   })
 
+  test('the calendar event filters come back with the rest, and a patch saves each', async () => {
+    const before = await member('createSettings', { timeZone: 'UTC' })
+    expect(before).toMatchObject({
+      showCalendarEvents: true,
+      showEventsWithoutGuests: true,
+      showDeclinedEvents: false,
+      showHiddenEvents: false,
+    })
+    const filters = {
+      showCalendarEvents: false,
+      showEventsWithoutGuests: false,
+      showDeclinedEvents: true,
+      showHiddenEvents: true,
+    }
+    expect(await member('updateSettings', filters)).toEqual({ ...before, ...filters })
+    const { status } = await send(
+      server.url,
+      'updateSettings',
+      { showHiddenEvents: 'yes' },
+      headers,
+    )
+    expect(status).toBe(400)
+    expect(
+      await member('updateSettings', {
+        showCalendarEvents: before.showCalendarEvents,
+        showEventsWithoutGuests: before.showEventsWithoutGuests,
+        showDeclinedEvents: before.showDeclinedEvents,
+        showHiddenEvents: before.showHiddenEvents,
+      }),
+    ).toEqual(before)
+  })
+
   test('a pinned image must be in the collection', async () => {
     const [image] = COLLECTION_IMAGES.coast
     expect(

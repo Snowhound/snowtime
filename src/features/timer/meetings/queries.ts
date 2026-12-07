@@ -31,10 +31,26 @@ function hiddenUpdate(hidden: boolean) {
   }))
 }
 
+// The writes to each key, in the order the user made them. Undo right after Hide sends Show
+// again while Hide may still be on its way; sent at once, Show could reach the database first
+// and remove nothing, and the event would stay hidden. Each write waits for the one before.
+const writes = new Map<string, Promise<unknown>>()
+
+function inOrder<T>(key: string, write: () => Promise<T>): Promise<T> {
+  const next = (writes.get(key) ?? Promise.resolve()).then(write, write)
+  const settled = next.catch(() => undefined)
+  writes.set(key, settled)
+  void settled.finally(() => {
+    if (writes.get(key) === settled) writes.delete(key)
+  })
+  return next
+}
+
 export function useHideCalendarEvent() {
   const queryClient = useQueryClient()
   return useMutation(() => ({
-    mutationFn: (input: CalendarEventKeyInput) => hideCalendarEvent(input),
+    mutationFn: (input: CalendarEventKeyInput) =>
+      inOrder(input.key, () => hideCalendarEvent(input)),
     ...optimistic(queryClient, [hiddenUpdate(true)]),
   }))
 }
@@ -42,7 +58,8 @@ export function useHideCalendarEvent() {
 export function useShowCalendarEvent() {
   const queryClient = useQueryClient()
   return useMutation(() => ({
-    mutationFn: (input: CalendarEventKeyInput) => showCalendarEvent(input),
+    mutationFn: (input: CalendarEventKeyInput) =>
+      inOrder(input.key, () => showCalendarEvent(input)),
     ...optimistic(queryClient, [hiddenUpdate(false)]),
   }))
 }

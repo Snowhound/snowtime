@@ -2,7 +2,7 @@
 // project for this log, and Log, which saves it at once with Undo; the entry is edited after,
 // where it lands. An all-day event logs as a day on each of its workdays. Hide, apart from Log,
 // hides the event or its series (prototypes/calendar-hiding.html); a hidden event offers Show
-// again.
+// again. An event without guests says so in place of the user's answer.
 import CalendarIcon from 'lucide-solid/icons/calendar'
 import CheckIcon from 'lucide-solid/icons/check'
 import ChevronDownIcon from 'lucide-solid/icons/chevron-down'
@@ -14,6 +14,7 @@ import InfoIcon from 'lucide-solid/icons/info'
 import MapPinIcon from 'lucide-solid/icons/map-pin'
 import PlaneIcon from 'lucide-solid/icons/plane'
 import RepeatIcon from 'lucide-solid/icons/repeat'
+import UserIcon from 'lucide-solid/icons/user'
 import XIcon from 'lucide-solid/icons/x'
 import { type JSX, Show, createMemo, createSignal } from 'solid-js'
 import { Button } from '~/components/ui/button'
@@ -271,7 +272,18 @@ export function EventPopover(props: {
                   )}
                 </Show>
                 <Show when={kind()}>{(k) => <Fact icon={k()[0]}>{k()[1]}</Fact>}</Show>
-                <Show when={!e().allDay && e().kind === 'event'}>
+                <Show
+                  when={
+                    !e().allDay &&
+                    !e().guests &&
+                    (e().kind === 'event' || e().kind === 'focus_time')
+                  }
+                >
+                  <Fact icon={<UserIcon class="size-4 shrink-0" aria-hidden="true" />}>
+                    {m.meeting_no_guests()}
+                  </Fact>
+                </Show>
+                <Show when={!e().allDay && e().kind === 'event' && e().guests}>
                   {(() => {
                     const [Icon, text] = RESPONSES[e().response]
                     return (
