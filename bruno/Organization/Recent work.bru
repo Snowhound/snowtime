@@ -1,0 +1,25 @@
+meta {
+  name: Recent work
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/organizations/{{orgId}}/entries/recent-work
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  # GET /api/v1/organizations/:orgId/entries/recent-work
+
+  The key's user's distinct work in the organization over the last 90 days, newest first,
+  as an array of at most 200. Needs a `read` key.
+
+  Each item is a description, ticket, and project with `lastUsedAt`, when its latest entry
+  started. Work on an archived project is left out.
+}

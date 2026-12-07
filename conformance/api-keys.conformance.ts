@@ -150,6 +150,18 @@ describe('the timer with a write key', () => {
     expect((body as { id: string }[]).map((e) => e.id)).toContain(id)
   })
 
+  test("lists the key's user's recent work", async () => {
+    const { status, body } = await send(
+      'listRecentWork',
+      { organizationId: COMPANY.id },
+      bearer(readKey.key),
+    )
+    expect(status).toBe(200)
+    expect(body).toContainEqual(
+      expect.objectContaining({ description: 'From Raycast', ticket: null, projectId: null }),
+    )
+  })
+
   test('refusals of the rules carry their code and key, and validation messages are English', async () => {
     const key = bearer(writeKey.key)
     expect(await send('stopTimer', { id }, key)).toEqual({

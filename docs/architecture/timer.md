@@ -263,9 +263,53 @@ offering to replace the entry with recent work.
 
 The timer remembers the last selected project per user and organization in this browser,
 including an explicit No project choice. Starting, selecting recent work, or editing the
-running timer's project updates it. Stopping clears the description and issue, and keeps
+running timer's project updates it. It is a draft, not a pick: a used description typed in
+full replaces it (see "Recent work"). Stopping clears the description and issue, and keeps
 that project for the next timer. A saved project must still be available and active.
 
 This is a browser draft in `localStorage`, rather than a user setting: it reduces repeated
 project selection without adding a server write for an unfinished timer. A running timer
 always shows its own project, including when it runs in another organization.
+
+## Recent work
+
+The description fields of the timer bar and the entry popover suggest the user's work of
+the last 90 days, and a used description typed in full fills in its project (task 099). A
+user asked on 2026-12-02 for "an earlier description with its project": the loaded entries
+cover only 14 days (`RECENT_DAYS`) until "Show earlier entries" adds more.
+
+- **The call.** `listRecentWork` (`GET .../entries/recent-work`, [docs/api.md](../api.md))
+  answers the user's distinct work in the organization, each a description, ticket, and
+  project with when its latest entry started, over the 90 days up to now: newest first, at
+  most 200. Entries with neither a description nor a ticket are left out, and so is work on
+  an archived project. The `(organization_id, user_id, started_at)` index finds the
+  entries, and SQLite groups and sorts them in temporary B-trees. On the company seed on
+  2026-12-07, a user's 262 entries of 90 days gave 149 pieces of work (26 KB) in a median
+  0.6 ms, read from a local file; it needs no index of its own.
+- **Caching.** The timer view reads it per organization and user (`recentWorkQuery` in
+  `src/features/timer/queries.ts`). The route's loader doesn't wait for it: until it
+  arrives, the fields suggest the loaded entries. Starting a timer and creating, editing,
+  or deleting entries mark it stale, so it is read again after the write.
+- **Merging.** `mergeWork` (`src/features/timer/entries.ts`) puts the loaded entries'
+  distinct work and the call's together, each work once, newest first. Where both have a
+  work, the loaded entries' copy counts, because they already show a write the call's
+  answer may not have. `suggestWork` keeps its rules on the merged list: it matches the
+  typed text in the ticket or description in any case, leaves out work whose project is
+  archived, deleted, or no longer visible (`canPick`) and the work already in the fields,
+  and shows eight.
+- **Filling the project.** When the typed description matches used work in full, trimmed
+  and in any case, the project becomes that work's latest project, or No project for work
+  without one (`matchProject`; `createProjectFill` in `project-fill.ts`). Work whose
+  project can't be picked doesn't fill. The fill never replaces a project the user picked
+  in this edit, No project included. The timer's remembered project and an edited entry's
+  saved project count as not picked. Typing on past the match puts back the project the
+  fill replaced.
+  - In the timer, an edit lasts until the timer stops, so a project picked before Start
+    stays picked while it runs. The running timer saves a filled project with its
+    description, on Enter or when the field is left.
+  - In the entry popover, an edit lasts while it is open; a new entry's kept draft
+    remembers whether its project was picked.
+- **Not offered** in the list's inline rows and the Wide table, which keep a plain
+  `DescriptionField`: picking there would change an existing entry's project too. They
+  get suggestions once someone asks for them. Subtask 097.03 is to suggest a meeting's
+  project from the same answer.

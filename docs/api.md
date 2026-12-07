@@ -144,14 +144,15 @@ request, and its Docs tab, in the same change as this page.
 
 ## Endpoints
 
-| Method and path                                 | Scope   | Answers                                     |
-| ----------------------------------------------- | ------- | ------------------------------------------- |
-| `GET /api/v1/me`                                | `read`  | The user and their organizations            |
-| `GET /api/v1/timer`                             | `read`  | The running timer, in any organization      |
-| `POST /api/v1/organizations/:orgId/timer/start` | `write` | Starts a timer in the organization          |
-| `POST /api/v1/timer/stop`                       | `write` | Stops the running timer if it is that entry |
-| `GET /api/v1/organizations/:orgId/projects`     | `read`  | The organization's projects                 |
-| `GET /api/v1/organizations/:orgId/entries`      | `read`  | Entries in a time range                     |
+| Method and path                                        | Scope   | Answers                                     |
+| ------------------------------------------------------ | ------- | ------------------------------------------- |
+| `GET /api/v1/me`                                       | `read`  | The user and their organizations            |
+| `GET /api/v1/timer`                                    | `read`  | The running timer, in any organization      |
+| `POST /api/v1/organizations/:orgId/timer/start`        | `write` | Starts a timer in the organization          |
+| `POST /api/v1/timer/stop`                              | `write` | Stops the running timer if it is that entry |
+| `GET /api/v1/organizations/:orgId/projects`            | `read`  | The organization's projects                 |
+| `GET /api/v1/organizations/:orgId/entries`             | `read`  | Entries in a time range                     |
+| `GET /api/v1/organizations/:orgId/entries/recent-work` | `read`  | The user's work of the last 90 days         |
 
 Every path with `:orgId` answers 403 `FORBIDDEN` when the user isn't a member of that
 organization. Their routes are marked `keys` in the domains' `*.routes.ts`.
@@ -272,3 +273,25 @@ The range spans at most 93 days. An admin or owner reads everyone's entries, a t
 their own and their team members', and anyone else only their own. Without `userId`, the
 answer holds all the entries the user may read. With the `userId` of a member the user
 may not read, the request answers 403.
+
+### `GET /api/v1/organizations/:orgId/entries/recent-work`
+
+The user's own distinct work in the organization over the last 90 days, newest first, as an
+array of at most 200. It takes no parameters and answers only the caller's work, whatever
+their role.
+
+```json
+[
+  {
+    "description": "Landing page",
+    "ticket": "WEB-12",
+    "projectId": "01920000-…",
+    "lastUsedAt": "2026-10-03T07:05:03.642Z"
+  }
+]
+```
+
+A work is a distinct `description`, `ticket`, and `projectId`, and `lastUsedAt` is when its
+latest entry started, up to now. Entries with neither a description nor a ticket are left
+out, and so is work on an archived project, which can't be picked again. `ticket` and
+`projectId` can be null.

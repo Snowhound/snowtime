@@ -74,8 +74,8 @@ never fails.
   that grew, so the growth can be told apart from an accident: a feature's own chunk is
   expected, growth in a chunk that every route loads is not. Accept it with `--update` and
   commit the new baseline with the feature.
-- **Query plans:** the script runs the real rules (`resolveScope`,
-  `getRunningTimer`, `listEntries`, `getReport`, `getReportEntries`), records every SQL
+- **Query plans:** the script runs the real rules (`resolveScope`, `getRunningTimer`,
+  `listEntries`, `listRecentWork`, `getReport`, `getReportEntries`), records every SQL
   statement they send, and explains each one, so a changed query is followed without
   editing the harness. Other plan changes are printed as notes.
 - **Report reads:** `getReport`, `getReportBreakdown`, and `getReportEntries` (by day and by

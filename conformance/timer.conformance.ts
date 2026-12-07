@@ -276,6 +276,39 @@ describe('entries', () => {
     await admin('deleteEntries', { organizationId, ids: ids.slice(100) })
   })
 
+  test("recent work lists the user's distinct work of 90 days, newest first", async () => {
+    const startedAt = new Date(SEED_NOW.getTime() - 60 * 24 * HOUR)
+    const logged = [80, 60].map((daysAgo) => {
+      const at = new Date(SEED_NOW.getTime() - daysAgo * 24 * HOUR)
+      return { id: uuidv7(), startedAt: at, stoppedAt: new Date(at.getTime() + HOUR) }
+    })
+    await admin('createEntries', {
+      organizationId,
+      description: 'Quarterly review',
+      ticket: 'OPS-9',
+      entries: logged,
+    })
+    const old = new Date(SEED_NOW.getTime() - 100 * 24 * HOUR)
+    const tooOld = { id: uuidv7(), startedAt: old, stoppedAt: new Date(old.getTime() + HOUR) }
+    await admin('createEntry', { organizationId, description: 'Old roadmap', ...tooOld })
+
+    const work = await admin('listRecentWork', { organizationId })
+    expect(work.length).toBeLessThanOrEqual(200)
+    expect(work.filter((w) => w.description === 'Quarterly review')).toEqual([
+      { description: 'Quarterly review', ticket: 'OPS-9', projectId: null, lastUsedAt: startedAt },
+    ])
+    expect(work.map((w) => w.description)).not.toContain('Old roadmap')
+    const keys = work.map((w) => JSON.stringify([w.description, w.ticket, w.projectId]))
+    expect(new Set(keys).size).toBe(keys.length)
+    const starts = work.map((w) => w.lastUsedAt.getTime())
+    expect(starts).toEqual(starts.toSorted((a, b) => b - a))
+
+    const own = await caller(server.url, headers.member)('listRecentWork', { organizationId })
+    expect(own.map((w) => w.description)).not.toContain('Quarterly review')
+
+    await admin('deleteEntries', { organizationId, ids: [...logged, tooOld].map((e) => e.id) })
+  })
+
   test("the user's first entry started before today", async () => {
     const [entry] = await today()
     const first = await admin('getFirstEntryStart', { organizationId, userId: entry.userId })

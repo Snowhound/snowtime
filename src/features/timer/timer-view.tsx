@@ -60,6 +60,7 @@ import {
   type StoppedEntry,
   entriesQuery,
   firstEntryQuery,
+  recentWorkQuery,
   useCreateEntries,
   useCreateEntry,
   useDeleteEntries,
@@ -176,6 +177,11 @@ export function TimerView(props: {
     placeholderData: keepPreviousData,
   }))
   const firstEntry = useQuery(() => firstEntryQuery(props.organizationId, props.userId))
+  // The description fields' 90 days of work, which they suggest once it arrives.
+  const recent = useQuery(() => recentWorkQuery(props.organizationId, props.userId))
+  function recentWorkData() {
+    return recent.data ?? []
+  }
 
   // oxlint-disable-next-line solid/reactivity -- the page renders a new view per organization.
   const keys = { organizationId: props.organizationId }
@@ -580,6 +586,7 @@ export function TimerView(props: {
             running={running.data ?? null}
             projects={projects.data ?? []}
             entries={stopped()}
+            recentWork={recentWorkData()}
             elsewhere={elsewhere()}
             issueLinks={props.issueLinks}
             now={now()}
@@ -673,6 +680,7 @@ export function TimerView(props: {
               projects={projects.data ?? []}
               running={running.data ?? null}
               recent={stopped()}
+              recentWork={recentWorkData()}
               issueLinks={props.issueLinks}
               controls={(controls) => (calendarControls = controls)}
             />
@@ -693,6 +701,7 @@ export function TimerView(props: {
         weekStart={props.settings.weekStart}
         projects={projects.data ?? []}
         entries={stopped()}
+        recentWork={recentWorkData()}
         issueLinks={props.issueLinks}
         owner={{ organizationId: props.organizationId, userId: props.userId }}
         region={region()}

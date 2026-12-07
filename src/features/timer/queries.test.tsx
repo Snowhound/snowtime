@@ -4,7 +4,7 @@ import type { JSX } from 'solid-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { newId } from '~/lib/queries/query'
 import { MAX_ENTRY_MS } from '~/server/entries/entries.schemas'
-import { type Entry, entriesQuery, useCreateEntry, useStopTimer } from './queries'
+import { type Entry, entriesQuery, recentWorkQuery, useCreateEntry, useStopTimer } from './queries'
 
 // Each write waits on `pending`, so a test sees the caches before the server answers.
 const fn = vi.hoisted(() => ({
@@ -69,6 +69,28 @@ describe('timer mutations', () => {
 
     await vi.waitFor(() => expect(entriesOf(queryClient, ...lists[0])).toHaveLength(1))
     for (const list of lists.slice(1)) expect(entriesOf(queryClient, ...list)).toEqual([])
+  })
+
+  test("a create marks the organization's recent work stale, once the server answers", async () => {
+    const { queryClient, wrapper } = setup()
+    const own = recentWorkQuery(organizationId, userId).queryKey
+    const other = recentWorkQuery(newId(), userId).queryKey
+    queryClient.setQueryData(own, [])
+    queryClient.setQueryData(other, [])
+    const created = Promise.withResolvers<unknown>()
+    fn.createEntry.mockReturnValue(created.promise)
+    const { result } = renderHook(() => useCreateEntry({ organizationId }), { wrapper })
+
+    result.mutate({
+      id: newId(),
+      description: 'Logged by hand',
+      startedAt: new Date(now - 2 * HOUR),
+      stoppedAt: new Date(now - HOUR),
+    })
+    expect(queryClient.getQueryState(own)?.isInvalidated).toBe(false)
+    created.resolve({})
+    await vi.waitFor(() => expect(queryClient.getQueryState(own)?.isInvalidated).toBe(true))
+    expect(queryClient.getQueryState(other)?.isInvalidated).toBe(false)
   })
 
   test('stopping a timer that ran past the cap ends it there at once, as the server does', async () => {

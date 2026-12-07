@@ -16,6 +16,7 @@ const fn = vi.hoisted(() => ({
   startTimer: vi.fn(),
   stopTimer: vi.fn(),
   listEntries: vi.fn(),
+  listRecentWork: vi.fn(),
   getFirstEntryStart: vi.fn(),
   createEntry: vi.fn(),
   createEntries: vi.fn(),
@@ -144,6 +145,7 @@ beforeEach(() => {
   fn.getRunningTimer.mockResolvedValue(null)
   fn.listEntries.mockImplementation(async () => server.entries.map((e) => ({ ...e })))
   fn.getFirstEntryStart.mockResolvedValue(review.startedAt)
+  fn.listRecentWork.mockResolvedValue([])
   fn.listProjects.mockResolvedValue([project])
   fn.updateEntry.mockImplementation(async (data) => {
     const entry = server.entries.find((e) => e.id === data.id)!

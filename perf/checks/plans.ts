@@ -2,7 +2,7 @@
 // functions run, and compared with a snapshot. A new full scan of time_entry or a new
 // temporary B-tree for sorting fails; any other change is printed.
 
-import { listEntries } from '~/server/entries/entries.server'
+import { listEntries, listRecentWork } from '~/server/entries/entries.server'
 import { getReport, getReportEntries } from '~/server/reports/reports.server'
 import { getRunningTimer } from '~/server/timer/timer.server'
 import { readBaseline, type Result, writeBaseline } from './baseline'
@@ -57,6 +57,7 @@ async function collect(recorder: Recorder): Promise<Plans> {
       listEntries(db, scopes.member, { from, to: now, userId: userIds.member }),
     'timer entries, own week (admin)': () =>
       listEntries(db, scopes.admin, { from, to: now, userId: userIds.admin }),
+    'recent work (member)': () => listRecentWork(db, scopes.member),
     'report, week (admin)': () => getReport(db, scopes.admin, week, now),
     'report, year (admin)': () => getReport(db, scopes.admin, year, now),
     'report, year (member)': () => getReport(db, scopes.member, year, now),
