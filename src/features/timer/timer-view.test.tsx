@@ -1761,7 +1761,9 @@ describe('meetings in the list', () => {
       await screen.findByRole('menuitem', { name: 'Every meeting in the series' }),
     )
     expect(fn.hideCalendarEvent).toHaveBeenLastCalledWith({ key: series })
-    expect(status()).toHaveTextContent('Hid every meeting in “Lunch”, those to come too.')
+    await waitFor(() =>
+      expect(status()).toHaveTextContent('Hid every meeting in “Lunch”, those to come too.'),
+    )
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /^Meeting, not logged: Lunch/ })).toBeNull(),
     )
@@ -1802,7 +1804,7 @@ describe('meetings in the list', () => {
     const popover = await screen.findByRole('dialog', { name: 'Calendar events' })
     expect(
       within(popover).getByText(
-        'This week you hid 1 meeting. Turn this on to see them faded and show them again.',
+        'This week you hid 1 meeting. Turn this on to view them dimmed and unhide them.',
       ),
     ).toBeInTheDocument()
 
