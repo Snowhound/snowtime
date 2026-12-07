@@ -464,6 +464,16 @@
   "timer_view": "Vaade",
   "timer_view_layout": "Paigutus",
   "timer_view_all_settings": "Kõik seaded",
+  "timer_view_settings_events": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Vaate seaded, {count} sündmus näitamata",
+        "countPlural=*": "Vaate seaded, {count} sündmust näitamata"
+      }
+    }
+  ],
   "timer_recent": "Jätka hiljutist",
   "timer_recent_empty": "Hiljutised kanded ilmuvad siia.",
   "timer_summary": "Kokkuvõte",
