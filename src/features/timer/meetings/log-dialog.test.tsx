@@ -2,8 +2,9 @@ import { render, screen } from '@solidjs/testing-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
+import type { Project } from '~/lib/queries/projects'
 import type { CalendarEvent } from '~/server/calendar/calendar.schemas'
-import { LogDialog } from './log-dialog'
+import { type LogChoice, LogDialog } from './log-dialog'
 import type { EventFilters } from './meetings'
 
 const api = vi.hoisted(() => ({ listCalendarEvents: vi.fn() }))
@@ -35,7 +36,19 @@ const DEFAULTS: EventFilters = {
   showHiddenEvents: false,
 }
 
-function renderDialog(entryKeys: ReadonlySet<string> = new Set(), filters = DEFAULTS) {
+function project(id: string, name: string): Project {
+  return { id, name, color: null, archivedAt: null, hasEntries: true, teamIds: [] }
+}
+
+function renderDialog(
+  entryKeys: ReadonlySet<string> = new Set(),
+  filters = DEFAULTS,
+  more: {
+    projects?: Project[]
+    suggest?: (event: CalendarEvent) => string | null
+    onLog?: (choices: LogChoice[]) => void
+  } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(() => (
     <QueryClientProvider client={queryClient}>
@@ -48,12 +61,12 @@ function renderDialog(entryKeys: ReadonlySet<string> = new Set(), filters = DEFA
         weekStart="mon"
         today="2026-11-03"
         now={Date.parse('2026-11-03T15:00:00Z')}
-        projects={[]}
-        suggest={() => null}
+        projects={more.projects ?? []}
+        suggest={more.suggest ?? (() => null)}
         entryKeys={entryKeys}
         filters={filters}
         formatTime={(ms) => new Date(ms).toISOString().slice(11, 16)}
-        onLog={() => {}}
+        onLog={more.onLog ?? (() => {})}
         onClose={() => {}}
       />
     </QueryClientProvider>
@@ -88,6 +101,48 @@ describe('LogDialog', () => {
     expect(standup).not.toBeChecked()
     expect(review).not.toBeChecked()
     expect(day).not.toBeChecked()
+  })
+
+  test('keeps the project each meeting shows through checking and picking, and logs it', async () => {
+    api.listCalendarEvents.mockResolvedValue({
+      events: [
+        meeting('Standup', '2026-11-03T07:30:00Z', '2026-11-03T07:45:00Z'),
+        meeting('Demo', '2026-11-03T16:00:00Z', '2026-11-03T17:00:00Z'),
+      ],
+      logs: [],
+      hidden: [],
+      connections: [],
+    })
+    const onLog = vi.fn()
+    renderDialog(new Set(), DEFAULTS, {
+      projects: [project('p1', 'Acme'), project('p2', 'Beta')],
+      suggest: () => 'p1',
+      onLog,
+    })
+    const day = await screen.findByRole('checkbox', { name: /Tuesday/ })
+    const standup = screen.getByRole('combobox', { name: /Standup/ })
+    const demo = screen.getByRole('combobox', { name: /Demo/ })
+    expect(standup).toHaveValue('p1')
+    expect(demo).toHaveValue('p1')
+
+    await userEvent.click(day)
+    expect(standup).toHaveValue('p1')
+    expect(demo).toHaveValue('p1')
+
+    await userEvent.selectOptions(standup, 'p2')
+    expect(standup).toHaveValue('p2')
+    await userEvent.selectOptions(demo, '')
+    expect(demo).toHaveValue('')
+    await userEvent.selectOptions(demo, 'p2')
+    expect(demo).toHaveValue('p2')
+
+    await userEvent.click(screen.getByRole('button', { name: /^Log 2/ }))
+    expect(onLog.mock.calls[0][0].map((c: LogChoice) => [c.item.event.title, c.projectId])).toEqual(
+      [
+        ['Standup', 'p2'],
+        ['Demo', 'p2'],
+      ],
+    )
   })
 
   test('leaves out the meetings the user hid, one by its key and a series by its own', async () => {

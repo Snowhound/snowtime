@@ -7,7 +7,7 @@
 // Undo.
 import CheckIcon from 'lucide-solid/icons/check'
 import LoaderCircleIcon from 'lucide-solid/icons/loader-circle'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Index, Show, createMemo, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { DatePicker } from '~/components/date-time/date-picker'
 import { Button } from '~/components/ui/button'
@@ -406,9 +406,11 @@ export function LogDialog(props: {
                             setPick(item, { projectId: event.currentTarget.value })
                           }
                         >
-                          <For each={projectChoices(props.projects, pick(item).projectId)}>
-                            {(choice) => <option value={choice.value}>{choice.label}</option>}
-                          </For>
+                          {/* Index keeps the options when the choices are rebuilt: new ones
+                              would reset the select to its first option. */}
+                          <Index each={projectChoices(props.projects, pick(item).projectId)}>
+                            {(choice) => <option value={choice().value}>{choice().label}</option>}
+                          </Index>
                         </NativeSelect>
                       </Show>
                     </div>

@@ -4,7 +4,7 @@
 // (row-activation.ts). Each field saves on its own, with only what changed; an error shows
 // under the row.
 import CalendarIcon from 'lucide-solid/icons/calendar'
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on } from 'solid-js'
+import { Index, Show, createEffect, createMemo, createSignal, createUniqueId, on } from 'solid-js'
 import { CopyDuration } from '~/components/copy-duration'
 import { DatePicker } from '~/components/date-time/date-picker'
 import { TimeInput } from '~/components/date-time/time-input'
@@ -515,16 +515,16 @@ export function ProjectField(props: {
               if (projectId !== props.entry.projectId) props.editor.save({ projectId })
             }}
           >
-            <For each={projectChoices(props.projects, props.entry.projectId ?? '')}>
+            <Index each={projectChoices(props.projects, props.entry.projectId ?? '')}>
               {(choice) => (
-                <DropdownMenuRadioItem value={choice.value || NO_PROJECT} class="gap-2">
-                  <Show when={choice.value}>
-                    <ProjectDot color={choice.color} />
+                <DropdownMenuRadioItem value={choice().value || NO_PROJECT} class="gap-2">
+                  <Show when={choice().value}>
+                    <ProjectDot color={choice().color} />
                   </Show>
-                  <span class="min-w-0 truncate">{choice.label}</span>
+                  <span class="min-w-0 truncate">{choice().label}</span>
                 </DropdownMenuRadioItem>
               )}
-            </For>
+            </Index>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
